@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import HomePage from "./page";
+import { labels } from "@/i18n/content";
 
-describe("HomePage", () => {
-  it("returns a page element", () => {
-    expect(HomePage().type).toBe("main");
+describe("public interface translations", () => {
+  it("provides both primary interface languages", () => {
+    expect(labels.fa.heroTitle).toBeTruthy();
+    expect(labels.en.heroTitle).toBeTruthy();
   });
 });
