@@ -1,0 +1,106 @@
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils.text import slugify
+
+
+class TimeStampedModel(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class Author(TimeStampedModel):
+    name = models.CharField(max_length=255, db_index=True)
+    slug = models.SlugField(max_length=280, unique=True)
+    biography = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.name, allow_unicode=True)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class Category(TimeStampedModel):
+    name = models.CharField(max_length=120, unique=True)
+    slug = models.SlugField(max_length=140, unique=True)
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name_plural = "categories"
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.name, allow_unicode=True)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class Book(TimeStampedModel):
+    class Language(models.TextChoices):
+        DARI = "fa", "Persian / Dari"
+        ENGLISH = "en", "English"
+        OTHER = "other", "Other"
+
+    class RightsStatus(models.TextChoices):
+        UNKNOWN = "unknown", "Unknown"
+        PUBLIC_DOMAIN = "public_domain", "Public domain"
+        OPEN_ACCESS = "open_access", "Open access"
+        CREATIVE_COMMONS = "creative_commons", "Creative Commons"
+        PERMISSION_GRANTED = "permission_granted", "Explicit permission granted"
+        RESTRICTED = "restricted", "Restricted"
+
+    class ReviewStatus(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    title = models.CharField(max_length=500, db_index=True)
+    slug = models.SlugField(max_length=540, unique=True)
+    description = models.TextField(blank=True)
+    authors = models.ManyToManyField(Author, related_name="books")
+    categories = models.ManyToManyField(Category, related_name="books", blank=True)
+    language = models.CharField(max_length=12, choices=Language.choices, default=Language.DARI, db_index=True)
+    cover_image_url = models.URLField(blank=True)
+    publication_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    publisher = models.CharField(max_length=255, blank=True)
+    file_format = models.CharField(max_length=20, default="PDF")
+    file_size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
+    rights_status = models.CharField(max_length=32, choices=RightsStatus.choices, default=RightsStatus.UNKNOWN, db_index=True)
+    license_name = models.CharField(max_length=255, blank=True)
+    rights_evidence_url = models.URLField(blank=True)
+    rights_review_status = models.CharField(max_length=16, choices=ReviewStatus.choices, default=ReviewStatus.PENDING, db_index=True)
+    is_published = models.BooleanField(default=False, db_index=True)
+    is_readable = models.BooleanField(default=False)
+    is_downloadable = models.BooleanField(default=False)
+    view_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=("is_published", "rights_review_status", "-created_at"), name="book_pub_review_date_idx"), models.Index(fields=("language", "title"), name="book_language_title_idx")]
+
+    def clean(self):
+        distributable = {self.RightsStatus.PUBLIC_DOMAIN, self.RightsStatus.OPEN_ACCESS, self.RightsStatus.CREATIVE_COMMONS, self.RightsStatus.PERMISSION_GRANTED}
+        if self.is_published and (self.rights_review_status != self.ReviewStatus.APPROVED or self.rights_status not in distributable):
+            raise ValidationError("A book can only be published after an approved distributable rights review.")
+        if (self.is_readable or self.is_downloadable) and not self.is_published:
+            raise ValidationError("Reading or downloading cannot be enabled for an unpublished book.")
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.title, allow_unicode=True)
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.title
