@@ -7,7 +7,12 @@ from apps.catalog.models import Book
 class PersonalLibraryApiTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="reader", password="a-secure-password")
-        self.book = Book.objects.create(title="Approved", slug="approved", is_published=True, is_readable=True, rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED)
+        self.book = Book.objects.create(title="Approved", slug="approved", rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED)
+        from apps.ingestion.models import BookFile
+        BookFile.objects.create(book=self.book, storage_key="books/test/approved.pdf", original_filename="approved.pdf", status=BookFile.UploadStatus.VERIFIED)
+        self.book.is_published = True
+        self.book.is_readable = True
+        self.book.save()
         self.client.force_login(self.user)
 
     def test_favorites_are_unique(self):

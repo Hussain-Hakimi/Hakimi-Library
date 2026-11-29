@@ -93,6 +93,10 @@ class Book(TimeStampedModel):
         distributable = {self.RightsStatus.PUBLIC_DOMAIN, self.RightsStatus.OPEN_ACCESS, self.RightsStatus.CREATIVE_COMMONS, self.RightsStatus.PERMISSION_GRANTED}
         if self.is_published and (self.rights_review_status != self.ReviewStatus.APPROVED or self.rights_status not in distributable):
             raise ValidationError("A book can only be published after an approved distributable rights review.")
+        if self.is_published:
+            from apps.ingestion.models import BookFile
+            if not hasattr(self, "file") or self.file.status != BookFile.UploadStatus.VERIFIED:
+                raise ValidationError("A book can only be published after its private PDF file is verified.")
         if (self.is_readable or self.is_downloadable) and not self.is_published:
             raise ValidationError("Reading or downloading cannot be enabled for an unpublished book.")
 
