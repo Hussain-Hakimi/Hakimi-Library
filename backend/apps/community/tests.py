@@ -2,13 +2,22 @@ from django.test import TestCase
 from django.urls import reverse
 from apps.accounts.models import User
 from apps.catalog.models import Book
+from apps.ingestion.models import BookFile
 from .models import Review
 
 
 class ReviewApiTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="reader", password="a-secure-password")
-        self.book = Book.objects.create(title="Reviewable", slug="reviewable")
+        self.book = Book.objects.create(
+            title="Reviewable",
+            slug="reviewable",
+            rights_status=Book.RightsStatus.OPEN_ACCESS,
+            rights_review_status=Book.ReviewStatus.APPROVED,
+        )
+        BookFile.objects.create(book=self.book, storage_key="books/test/reviewable.pdf", original_filename="reviewable.pdf", status=BookFile.UploadStatus.VERIFIED)
+        self.book.is_published = True
+        self.book.save()
         self.client.force_login(self.user)
 
     def test_member_can_create_only_one_review_per_book(self):

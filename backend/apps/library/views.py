@@ -1,3 +1,4 @@
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -72,6 +73,8 @@ def start_reading(request, slug):
         signed_url = download_url(file.storage_key)
     except (AttributeError, BookFile.DoesNotExist):
         return Response({"book": book.slug, "progress": ReadingProgressSerializer(progress).data, "signed_url": None, "detail": "A verified private PDF has not been attached to this book."})
+    except ImproperlyConfigured:
+        return Response({"book": book.slug, "progress": ReadingProgressSerializer(progress).data, "signed_url": None, "detail": "Private file storage is not configured."})
     except Exception:
         return Response({"detail": "Private file storage is temporarily unavailable."}, status=503)
     return Response({"book": book.slug, "progress": ReadingProgressSerializer(progress).data, "signed_url": signed_url, "detail": "Time-limited reader access granted."})
