@@ -3,9 +3,11 @@ from django.contrib.auth.forms import PasswordResetForm
 from django.middleware.csrf import get_token
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from .serializers import LoginSerializer, PasswordChangeSerializer, RegisterSerializer, UserSerializer
+from .throttles import LoginRateThrottle, PasswordResetRateThrottle, RegistrationRateThrottle
 
 
 @api_view(["GET"])
@@ -16,6 +18,7 @@ def csrf(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([RegistrationRateThrottle])
 def register(request):
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -26,6 +29,7 @@ def register(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([LoginRateThrottle])
 def login_view(request):
     serializer = LoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -62,6 +66,7 @@ def change_password(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([PasswordResetRateThrottle])
 def password_reset(request):
     form = PasswordResetForm({"email": request.data.get("email", "")})
     if form.is_valid():
