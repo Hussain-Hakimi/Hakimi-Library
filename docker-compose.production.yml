@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hakimi_library
+      POSTGRES_USER: hakimi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set-in-environment}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    restart: unless-stopped
+  backend:
+    build: ./backend
+    env_file: .env.production
+    depends_on: [postgres]
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+    depends_on: [backend]
+    restart: unless-stopped
+volumes:
+  postgres_data:
