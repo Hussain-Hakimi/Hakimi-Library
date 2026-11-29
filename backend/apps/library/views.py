@@ -63,5 +63,15 @@ def start_reading(request, slug):
     with transaction.atomic():
         ReadingHistory.objects.update_or_create(user=request.user, book=book)
         progress, _ = ReadingProgress.objects.get_or_create(user=request.user, book=book)
-    # A signed URL is deliberately not generated until the private object-storage integration in Phase 8.
-    return Response({"book": book.slug, "progress": ReadingProgressSerializer(progress).data, "signed_url": None, "detail": "File access will be available after secure storage is configured."})
+    try:
+        from apps.ingestion.models import BookFile
+        from apps.ingestion.storage import download_url
+        file = book.file
+        if file.status != BookFile.UploadStatus.VERIFIED:
+            raise BookFile.DoesNotExist
+        signed_url = download_url(file.storage_key)
+    except (AttributeError, BookFile.DoesNotExist):
+        return Response({"book": book.slug, "progress": ReadingProgressSerializer(progress).data, "signed_url": None, "detail": "A verified private PDF has not been attached to this book."})
+    except Exception:
+        return Response({"detail": "Private file storage is temporarily unavailable."}, status=503)
+    return Response({"book": book.slug, "progress": ReadingProgressSerializer(progress).data, "signed_url": signed_url, "detail": "Time-limited reader access granted."})

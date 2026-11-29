@@ -1,0 +1,62 @@
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from apps.catalog.models import Book
+
+
+class BookFile(models.Model):
+    class UploadStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        UPLOADING = "uploading", "Uploading"
+        VERIFIED = "verified", "Verified"
+        FAILED = "failed", "Failed"
+
+    book = models.OneToOneField(Book, on_delete=models.CASCADE, related_name="file")
+    storage_key = models.CharField(max_length=700, unique=True)
+    original_filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100, default="application/pdf")
+    size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
+    sha256 = models.CharField(max_length=64, blank=True, db_index=True)
+    status = models.CharField(max_length=16, choices=UploadStatus.choices, default=UploadStatus.PENDING, db_index=True)
+    failure_reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("status", "created_at"), name="file_status_created_idx")]
+
+
+class BulkImport(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        VALIDATED = "validated", "Validated"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="bulk_imports")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
+    source_filename = models.CharField(max_length=255)
+    summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+
+class BulkImportItem(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        READY = "ready", "Ready for upload"
+        DUPLICATE = "duplicate", "Duplicate"
+        INVALID = "invalid", "Invalid"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    bulk_import = models.ForeignKey(BulkImport, on_delete=models.CASCADE, related_name="items")
+    row_number = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    filename = models.CharField(max_length=255)
+    metadata = models.JSONField(default=dict)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    error_message = models.CharField(max_length=500, blank=True)
+    book = models.ForeignKey(Book, null=True, blank=True, on_delete=models.SET_NULL, related_name="import_items")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("bulk_import", "row_number"), name="unique_import_row")]
