@@ -1,4 +1,5 @@
 from django.db.models import Count, Q
+from django.views.decorators.cache import cache_page
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.pagination import PageNumberPagination
@@ -16,6 +17,7 @@ class CatalogPagination(PageNumberPagination):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+@cache_page(60)
 def book_list(request):
     queryset = Book.objects.filter(is_published=True, rights_review_status=Book.ReviewStatus.APPROVED).select_related().prefetch_related("authors", "categories")
     search = request.query_params.get("search", "").strip()
@@ -42,6 +44,7 @@ def book_detail(request, slug):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+@cache_page(300)
 def category_list(request):
     categories = Category.objects.annotate(book_count=Count("books", filter=Q(books__is_published=True, books__rights_review_status=Book.ReviewStatus.APPROVED))).filter(book_count__gt=0)
     return Response(CategorySerializer(categories, many=True).data)

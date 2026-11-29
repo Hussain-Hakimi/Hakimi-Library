@@ -39,6 +39,7 @@ export function SiteShell({ children }: Readonly<{ children: React.ReactNode }>)
 
   return (
     <LocaleContext.Provider value={locale}><div className="site-shell" dir={direction}>
+      <a className="skip-link" href="#main-content">{locale === "fa" ? "رفتن به محتوای اصلی" : "Skip to main content"}</a>
       <header className="site-header">
         <div className="container nav-wrap">
           <Link className="brand" href="/" onClick={() => setOpen(false)}>
@@ -61,7 +62,7 @@ export function SiteShell({ children }: Readonly<{ children: React.ReactNode }>)
           <Link href="/account" onClick={() => setOpen(false)}>{copy.account}</Link>
         </nav>}
       </header>
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
       <footer className="site-footer">
         <div className="container footer-grid">
           <div><p className="footer-brand">{copy.brand}</p><p>{copy.footerText}</p></div>
