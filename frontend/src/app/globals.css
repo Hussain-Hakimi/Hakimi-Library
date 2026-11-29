@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #faf8f4; color: #1e293b; font-family: Tahoma, Arial, sans-serif; }
+main { max-width: 72rem; margin: 0 auto; padding: 4rem 1.5rem; }
+h1 { font-size: clamp(2rem, 5vw, 4rem); margin: 0 0 1rem; }
+p { font-size: 1.1rem; line-height: 1.8; }
