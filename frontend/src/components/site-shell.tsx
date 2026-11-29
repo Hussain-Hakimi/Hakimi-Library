@@ -50,7 +50,7 @@ export function SiteShell({ children }: Readonly<{ children: React.ReactNode }>)
           </nav>
           <div className="nav-actions">
             <button className="language-button" type="button" onClick={toggleLocale}>{copy.languageName}</button>
-            <Link className="account-link" href="/login">{copy.account}</Link>
+            <Link className="account-link" href="/account">{copy.account}</Link>
             <button className="menu-button" type="button" aria-label={open ? copy.close : copy.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
               <span /><span /><span />
             </button>
@@ -58,7 +58,7 @@ export function SiteShell({ children }: Readonly<{ children: React.ReactNode }>)
         </div>
         {open && <nav className="mobile-nav container" aria-label="Mobile navigation">
           {links.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)}>{label}</Link>)}
-          <Link href="/login" onClick={() => setOpen(false)}>{copy.account}</Link>
+          <Link href="/account" onClick={() => setOpen(false)}>{copy.account}</Link>
         </nav>}
       </header>
       <main>{children}</main>
