@@ -14,3 +14,6 @@ class AuthenticationApiTests(TestCase):
         user = User.objects.create_user(username="suspended", password="a-secure-password", is_suspended=True)
         response = self.client.post(reverse("login"), {"username": user.username, "password": "a-secure-password"}, content_type="application/json")
         self.assertEqual(response.status_code, 400)
+
+    def test_profile_rejects_anonymous_requests(self):
+        self.assertEqual(self.client.get(reverse("profile")).status_code, 403)
