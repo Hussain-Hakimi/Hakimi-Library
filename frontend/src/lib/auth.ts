@@ -1,13 +1,90 @@
-export type User = { id: number; username: string; email: string; first_name: string; last_name: string; role: string };
-const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+export type User = {
+  id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: string;
+};
 
-function csrfToken() { return document.cookie.split("; ").find(row => row.startsWith("csrftoken="))?.split("=")[1] ?? ""; }
+const API_BASE = "/api";
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (init.method && init.method !== "GET") await fetch(`${apiBase}/csrf/`, { credentials: "include" });
-  const response = await fetch(`${apiBase}${path}`, { ...init, credentials: "include", headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken(), ...init.headers } });
-  if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.detail || body.non_field_errors?.[0] || "درخواست انجام نشد. دوباره تلاش کنید."); }
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>;
+type CsrfResponse = { csrfToken?: string };
+type ApiErrorResponse = {
+  detail?: string;
+  non_field_errors?: string[];
+};
+
+async function getCsrfToken(): Promise<string> {
+  const response = await fetch(`${API_BASE}/csrf/`, {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error("دریافت مجوز امنیتی درخواست ناموفق بود. دوباره تلاش کنید.");
+  }
+
+  const data = (await response.json()) as CsrfResponse;
+  if (!data.csrfToken) {
+    throw new Error("سرور توکن امنیتی معتبر ارسال نکرد.");
+  }
+
+  return data.csrfToken;
+}
+
+/**
+ * Sends requests through the same-origin Next.js proxy.
+ *
+ * The CSRF endpoint returns the masked token in JSON. Reading that response
+ * avoids trying to read an Azure-domain cookie from browser JavaScript.
+ */
+export async function api<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+
+  if (
+    init.body !== undefined &&
+    init.body !== null &&
+    !(typeof FormData !== "undefined" && init.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (UNSAFE_METHODS.has(method)) {
+    headers.set("X-CSRFToken", await getCsrfToken());
+  }
+
+  const response = await fetch(`${API_BASE}${normalizedPath}`, {
+    ...init,
+    method,
+    credentials: "same-origin",
+    headers,
+  });
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as
+      | ApiErrorResponse
+      | null;
+    throw new Error(
+      body?.detail ||
+        body?.non_field_errors?.[0] ||
+        "درخواست انجام نشد. دوباره تلاش کنید.",
+    );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return (await response.json()) as T;
 }
 
 export const currentUser = () => api<User>("/auth/profile/");
