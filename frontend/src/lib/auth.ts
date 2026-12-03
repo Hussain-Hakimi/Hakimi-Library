@@ -16,6 +16,19 @@ type ApiErrorResponse = {
   non_field_errors?: string[];
 };
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(
+    message: string,
+    status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function getCsrfToken(): Promise<string> {
   const response = await fetch(`${API_BASE}/csrf/`, {
     method: "GET",
@@ -38,8 +51,8 @@ async function getCsrfToken(): Promise<string> {
 /**
  * Sends requests through the same-origin Next.js proxy.
  *
- * The CSRF endpoint returns the masked token in JSON. Reading that response
- * avoids trying to read an Azure-domain cookie from browser JavaScript.
+ * The CSRF endpoint returns the masked token in JSON, so browser code never
+ * needs to read a cookie belonging to the backend service.
  */
 export async function api<T>(
   path: string,
@@ -73,10 +86,11 @@ export async function api<T>(
     const body = (await response.json().catch(() => null)) as
       | ApiErrorResponse
       | null;
-    throw new Error(
+    throw new ApiError(
       body?.detail ||
         body?.non_field_errors?.[0] ||
         "درخواست انجام نشد. دوباره تلاش کنید.",
+      response.status,
     );
   }
 

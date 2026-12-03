@@ -1,16 +1,26 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { SiteShell } from "@/components/site-shell";
 import "./globals.css";
+
+function getSiteUrl(): string {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configuredUrl) return configuredUrl;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("NEXT_PUBLIC_SITE_URL is required in production.");
+  }
+  return "http://localhost:3000";
+}
 
 export const metadata: Metadata = {
   title: "کتابخانه حکیمی | Hakimi Library",
   description: "A bilingual digital library for Persian-speaking readers.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(getSiteUrl()),
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="fa" dir="rtl">
       <body><SiteShell>{children}</SiteShell></body>

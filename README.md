@@ -4,7 +4,7 @@ A bilingual (Dari/English) digital-library monorepo. Django is the API, authoriz
 
 ## Current status
 
-The Phase 10 release configuration is complete. GitHub Actions verifies Django migrations/tests and Next.js type, test, and production-build checks on pull requests and `master` pushes. Deploying to production remains dependent on your PostgreSQL, R2, domain, and email-provider configuration.
+The application is prepared for a Vercel frontend and Railway Django API. GitHub Actions checks Django migrations/tests and production settings, frontend lint/type/tests/build, and dependency advisories on pull requests and `master` pushes. No production deployment or hosted database is configured by this repository; deployment still requires your PostgreSQL, domain, and transactional email settings. Private PDF storage remains an optional later integration.
 
 ## Local development
 
@@ -14,4 +14,4 @@ The Phase 10 release configuration is complete. GitHub Actions verifies Django m
 
 The API health endpoint is available at `GET /api/health/`.
 
-See [docs/architecture.md](docs/architecture.md) for the intended system design, [docs/development.md](docs/development.md) for commands, and [docs/deployment.md](docs/deployment.md) for production release steps.
+See [docs/architecture.md](docs/architecture.md) for the application map, [docs/api.md](docs/api.md) for frontend-to-backend endpoint mappings, [docs/development.md](docs/development.md) for local commands, and [docs/deployment.md](docs/deployment.md) for Vercel/Railway setup and troubleshooting.

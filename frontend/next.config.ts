@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
 function getBackendOrigin(): string {
-  const configuredOrigin = process.env.BACKEND_ORIGIN || "http://localhost:8000";
+  const configuredOrigin =
+    process.env.BACKEND_ORIGIN ||
+    (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
+
+  if (!configuredOrigin) {
+    throw new Error("BACKEND_ORIGIN is required for production builds.");
+  }
 
   let backendUrl: URL;
   try {

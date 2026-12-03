@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { api } from "@/lib/auth";
+import { ApiError, api } from "@/lib/auth";
 
 type Review = {
   id: number;
@@ -52,8 +52,14 @@ export function Reviews({ slug }: { slug: string }) {
       setItems((current) => [review, ...current]);
       event.currentTarget.reset();
       setMessage("نظر شما برای بررسی ارسال شد.");
-    } catch {
-      setMessage("برای ثبت نظر وارد حساب خود شوید.");
+    } catch (reason) {
+      if (reason instanceof ApiError && [401, 403].includes(reason.status)) {
+        setMessage("برای ثبت نظر وارد حساب خود شوید.");
+      } else {
+        setMessage(
+          reason instanceof Error ? reason.message : "ثبت نظر انجام نشد.",
+        );
+      }
     }
   }
 

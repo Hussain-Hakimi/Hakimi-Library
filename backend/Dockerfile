@@ -4,6 +4,8 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . ./
+RUN DJANGO_DEBUG=True DJANGO_SECRET_KEY=build-only-collectstatic-key python manage.py collectstatic --noinput
 RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-"]
+EXPOSE 8000
+CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-3} --access-logfile - --error-logfile -"]

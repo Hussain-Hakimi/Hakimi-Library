@@ -1,22 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { labels, type Locale } from "@/i18n/content";
 import { LocaleContext } from "@/i18n/locale-context";
 
 const LOCALE_KEY = "hakimi-library-locale";
+const LOCALE_CHANGE_EVENT = "hakimi-library-locale-change";
 
-export function SiteShell({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [locale, setLocale] = useState<Locale>("fa");
+function getStoredLocale(): Locale {
+  const stored = window.localStorage.getItem(LOCALE_KEY);
+  return stored === "en" ? "en" : "fa";
+}
+
+function getServerLocale(): Locale {
+  return "fa";
+}
+
+function subscribeToLocale(onChange: () => void) {
+  window.addEventListener(LOCALE_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(LOCALE_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
+  const locale = useSyncExternalStore(
+    subscribeToLocale,
+    getStoredLocale,
+    getServerLocale,
+  );
   const [open, setOpen] = useState(false);
   const copy = labels[locale];
   const direction = locale === "fa" ? "rtl" : "ltr";
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem(LOCALE_KEY);
-    if (stored === "fa" || stored === "en") setLocale(stored);
-  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -26,7 +45,7 @@ export function SiteShell({ children }: Readonly<{ children: React.ReactNode }>)
   const toggleLocale = () => {
     const next = locale === "fa" ? "en" : "fa";
     window.localStorage.setItem(LOCALE_KEY, next);
-    setLocale(next);
+    window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
   };
 
   const links = [

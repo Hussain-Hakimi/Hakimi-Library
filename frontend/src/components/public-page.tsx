@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale } from "@/i18n/locale-context";
 
-type PublicPageProps = { eyebrow: string; title: string; intro: string; children: React.ReactNode };
+type PublicPageProps = { eyebrow: string; title: string; intro: string; children: ReactNode };
 
 export function PublicPage({ eyebrow, title, intro, children }: Readonly<PublicPageProps>) {
   const english = pageCopy[usePathname()];

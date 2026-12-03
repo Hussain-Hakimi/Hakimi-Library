@@ -1,4 +1,4 @@
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.forms import PasswordResetForm
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect
@@ -64,6 +64,7 @@ def change_password(request):
     serializer.is_valid(raise_exception=True)
     request.user.set_password(serializer.validated_data["new_password"])
     request.user.save(update_fields=["password"])
+    update_session_auth_hash(request, request.user)
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 

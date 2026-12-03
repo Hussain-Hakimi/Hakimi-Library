@@ -1,4 +1,13 @@
 import js from "@eslint/js";
 import nextVitals from "eslint-config-next/core-web-vitals";
 
-export default [js.configs.recommended, ...nextVitals];
+const eslintConfig = [
+  js.configs.recommended,
+  ...nextVitals,
+  {
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: { "no-undef": "off" },
+  },
+];
+
+export default eslintConfig;

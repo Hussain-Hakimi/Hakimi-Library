@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from apps.accounts.models import User
 from .models import Author, Book, Category
 
 
@@ -39,3 +40,50 @@ class CatalogApiTests(TestCase):
         hidden = Book.objects.create(title="Unreviewed", slug="unreviewed")
         response = self.client.get(reverse("book-detail", kwargs={"slug": hidden.slug}))
         self.assertEqual(response.status_code, 404)
+
+
+class AdminUserManagementTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="administrator",
+            password="a-secure-password",
+            role=User.Role.ADMIN,
+        )
+        self.suspended_user = User.objects.create_user(
+            username="suspended-reader",
+            password="a-secure-password",
+            is_suspended=True,
+        )
+        self.client.force_login(self.admin)
+
+    def test_unsuspending_a_user_restores_login_access(self):
+        response = self.client.patch(
+            reverse("admin-users"),
+            {"id": self.suspended_user.pk, "is_suspended": False},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.suspended_user.refresh_from_db()
+        self.assertFalse(self.suspended_user.is_suspended)
+        self.assertTrue(self.suspended_user.is_active)
+
+    def test_admin_cannot_assign_roles(self):
+        response = self.client.patch(
+            reverse("admin-users"),
+            {"id": self.suspended_user.pk, "role": User.Role.ADMIN},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.suspended_user.refresh_from_db()
+        self.assertEqual(self.suspended_user.role, User.Role.MEMBER)
+
+    def test_admin_cannot_assign_an_unknown_role(self):
+        response = self.client.patch(
+            reverse("admin-users"),
+            {"id": self.suspended_user.pk, "role": "owner"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BookCard } from "@/components/catalog/book-card";
 import { getBooks, getCategories } from "@/lib/catalog";
 

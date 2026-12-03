@@ -1,19 +1,27 @@
-# v1.0 final verification
+# Local verification
 
-Verified locally on 29 November 2026:
+The checks below were run against the current production-readiness changes. They validate the application and container builds locally; they do not represent a Railway, Vercel, or live PostgreSQL deployment.
 
 | Check | Result |
 | --- | --- |
+| Django tests | Passed: 28 tests |
+| Django migration consistency | Passed: `makemigrations --check --dry-run` reported no changes |
+| Django production settings | Passed: `check --deploy` with synthetic PostgreSQL, HTTPS-origin, and SMTP settings |
+| Disposable PostgreSQL smoke test | Passed: applied all Django migrations, created the database cache table, and served the health endpoint through Gunicorn |
+| Backend container | Passed: Docker image built; static collection copied 163 files and post-processed 469 |
+| Frontend lint | Passed with 0 errors and 2 existing `<img>` optimization warnings |
 | Frontend TypeScript | Passed: `npm run typecheck` |
-| Frontend unit tests | Passed: 2 test files, 2 tests |
-| Frontend production build | Passed: `npm run build` |
-| Backend Python syntax compilation | Passed: `python -m compileall` |
-| Git whitespace check | Passed |
-| Working tree at release commit | Clean |
+| Frontend unit tests | Passed: 4 test files, 10 tests |
+| Frontend dependency audit | Passed: `npm audit --audit-level=moderate` reported 0 vulnerabilities |
+| Frontend production build | Passed: `npm run build`; the unavailable example API origin logged a catalog-fetch fallback during static generation |
+| Frontend container | Passed: Docker image built with safe example origins |
 
-## Not verified locally
+No model migrations were generated, and no production database, account, storage bucket, or deployment was accessed or changed. The PostgreSQL smoke test used a disposable local container and ephemeral storage.
 
-- Django migration checks and Django test suite: blocked by the computer's damaged Python `pip`/`ensurepip` installation, which cannot create a dependency-capable virtual environment.
-- PostgreSQL integration, R2 upload/download, transactional email, and deployed HTTPS smoke tests: require real production services and credentials.
+## Requires external configuration and verification
 
-GitHub Actions is configured to run the Django migration/test checks on a clean Python 3.12 runner once this branch is pushed. Do not call the deployment production-ready until the CI workflow and the production environment smoke test both pass.
+- Provision or attach the intended PostgreSQL service and set Railway variables as documented in [deployment.md](deployment.md).
+- Configure a real SMTP provider and verify password-reset delivery.
+- Configure private object storage before enabling PDF upload or signed reading workflows.
+- Run migrations and `createcachetable` against the intended database, then verify the Railway health check and authenticated frontend/API flows.
+- Configure Vercel's backend and site origins, deploy only when authorized, and run production smoke tests.

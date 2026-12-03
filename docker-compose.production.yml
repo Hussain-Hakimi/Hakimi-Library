@@ -7,17 +7,34 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set-in-environment}
     volumes: [postgres_data:/var/lib/postgresql/data]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hakimi -d hakimi_library"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   backend:
     build: ./backend
     env_file: .env.production
-    depends_on: [postgres]
+    environment:
+      DATABASE_URL: postgresql://hakimi:${POSTGRES_PASSWORD:?set-in-environment}@postgres:5432/hakimi_library
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
     restart: unless-stopped
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        BACKEND_ORIGIN: http://backend:8000
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?set-in-environment}
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      BACKEND_ORIGIN: http://backend:8000
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
     depends_on: [backend]
+    ports:
+      - "127.0.0.1:3000:3000"
     restart: unless-stopped
 volumes:
   postgres_data:

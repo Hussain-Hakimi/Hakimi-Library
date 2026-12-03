@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./auth";
+import { ApiError, api } from "./auth";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -87,5 +87,20 @@ describe("same-origin API client", () => {
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
 
     await expect(api("/auth/logout/", { method: "POST" })).resolves.toBeUndefined();
+  });
+
+  it("preserves the HTTP status on API errors", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Authentication required." }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(api("/library/favorites/")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+      message: "Authentication required.",
+    } satisfies Partial<ApiError>);
   });
 });

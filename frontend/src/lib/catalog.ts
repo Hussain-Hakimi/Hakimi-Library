@@ -3,16 +3,27 @@ export type Category = { name: string; slug: string; description: string; book_c
 export type Book = { title: string; slug: string; authors: Author[]; categories: Category[]; language: "fa" | "en" | "other"; cover_image_url: string; publication_year: number | null; is_readable: boolean; is_downloadable: boolean; description?: string; publisher?: string; file_format?: string; file_size_bytes?: number | null; license_name?: string };
 export type PaginatedBooks = { count: number; next: string | null; previous: string | null; results: Book[] };
 
-// This module is used by Server Components. Keep the Azure origin server-side;
-// browser requests must use the same-origin /api proxy in auth.ts.
-const backendOrigin = process.env.BACKEND_ORIGIN || "http://localhost:8000";
+// This module is used by Server Components; browser requests use the same-origin API proxy.
+const backendOrigin =
+  process.env.BACKEND_ORIGIN ||
+  (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
+
+if (!backendOrigin) {
+  throw new Error("BACKEND_ORIGIN is required for production catalog requests.");
+}
+
 const apiBase = `${new URL(backendOrigin).origin}/api`;
 
 async function request<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(`${apiBase}${path}`, { next: { revalidate: 60 } });
-    return response.ok ? await response.json() as T : null;
-  } catch {
+    if (!response.ok) {
+      console.error("Catalog API request failed.", { status: response.status });
+      return null;
+    }
+    return await response.json() as T;
+  } catch (error) {
+    console.error("Catalog API request could not be completed.", error);
     return null;
   }
 }
