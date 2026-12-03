@@ -3,13 +3,18 @@ export type Category = { name: string; slug: string; description: string; book_c
 export type Book = { title: string; slug: string; authors: Author[]; categories: Category[]; language: "fa" | "en" | "other"; cover_image_url: string; publication_year: number | null; is_readable: boolean; is_downloadable: boolean; description?: string; publisher?: string; file_format?: string; file_size_bytes?: number | null; license_name?: string };
 export type PaginatedBooks = { count: number; next: string | null; previous: string | null; results: Book[] };
 
-const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+// This module is used by Server Components. Keep the Azure origin server-side;
+// browser requests must use the same-origin /api proxy in auth.ts.
+const backendOrigin = process.env.BACKEND_ORIGIN || "http://localhost:8000";
+const apiBase = `${new URL(backendOrigin).origin}/api`;
 
 async function request<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(`${apiBase}${path}`, { next: { revalidate: 60 } });
     return response.ok ? await response.json() as T : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export const getBooks = (searchParams = "") => request<PaginatedBooks>(`/books/${searchParams ? `?${searchParams}` : ""}`);
