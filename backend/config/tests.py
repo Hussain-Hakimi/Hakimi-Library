@@ -1,7 +1,6 @@
 from django.conf import settings as django_settings
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from .settings import validate_production_environment
@@ -13,13 +12,16 @@ class HealthCheckTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
 
-    def test_health_check_accepts_railway_health_check_host(self):
-        response = self.client.get(
+    @override_settings(SECURE_SSL_REDIRECT=True)
+    def test_health_check_bypasses_https_redirect_but_other_paths_do_not(self):
+        health_response = self.client.get(
             reverse("health-check"),
             HTTP_HOST="healthcheck.railway.app",
         )
+        regular_response = self.client.get("/", HTTP_HOST="localhost")
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(health_response.status_code, 200)
+        self.assertEqual(regular_response.status_code, 301)
 
 
 class ProductionEnvironmentTests(SimpleTestCase):

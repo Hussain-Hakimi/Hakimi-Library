@@ -221,6 +221,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 
 # Railway terminates public TLS before forwarding requests to Gunicorn.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
