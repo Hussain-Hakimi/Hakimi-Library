@@ -24,4 +24,5 @@ urlpatterns = [
     path("api/", include("apps.library.urls")),
     path("api/", include("apps.community.urls")),
     path("api/", include("apps.ingestion.urls")),
+    path("api/", include("apps.articles.urls")),
 ]

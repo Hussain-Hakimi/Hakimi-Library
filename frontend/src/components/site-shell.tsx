@@ -88,6 +88,7 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
     ["/", copy.navigation.home],
     ["/books", copy.navigation.catalog],
     ["/categories", copy.navigation.categories],
+    ["/articles", locale === "fa" ? "مقالات" : "Articles"],
     ["/about", copy.navigation.about],
     ["/contact", copy.navigation.contact],
   ] as const;

@@ -13,6 +13,10 @@ class User(AbstractUser):
 
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.MEMBER, db_index=True)
     is_suspended = models.BooleanField(default=False)
+    can_publish_articles = models.BooleanField(
+        default=False,
+        help_text="Allow this editor or administrator to publish and unpublish articles.",
+    )
 
     class Meta:
         indexes = [models.Index(fields=("role", "is_active"), name="account_role_active_idx")]

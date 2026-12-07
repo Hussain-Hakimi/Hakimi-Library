@@ -14,7 +14,7 @@ describe("Next.js API proxy configuration", () => {
     expect(rewrites).toEqual([
       {
         source: "/api/:path*",
-        destination: "https://hakimi-api.up.railway.app/api/:path*",
+        destination: "https://hakimi-api.up.railway.app/api/:path*/",
       },
     ]);
   });

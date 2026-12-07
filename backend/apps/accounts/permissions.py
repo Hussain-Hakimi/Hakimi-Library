@@ -19,3 +19,18 @@ class IsEditorOrAdministrator(HasLibraryRole):
 
 class IsModeratorOrAdministrator(HasLibraryRole):
     allowed_roles = {User.Role.SUPER_ADMIN, User.Role.ADMIN, User.Role.MODERATOR}
+
+
+class CanPublishArticles(HasLibraryRole):
+    allowed_roles = {
+        User.Role.SUPER_ADMIN,
+        User.Role.ADMIN,
+        User.Role.EDITOR,
+    }
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        if request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}:
+            return True
+        return bool(request.user.can_publish_articles)

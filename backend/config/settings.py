@@ -104,6 +104,7 @@ INSTALLED_APPS = [
     "apps.community",
     "apps.audit",
     "apps.ingestion",
+    "apps.articles",
 ]
 
 MIDDLEWARE = [
