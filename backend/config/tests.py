@@ -1,3 +1,4 @@
+from django.contrib import admin
 from django.conf import settings as django_settings
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -78,3 +79,15 @@ class ProductionEnvironmentTests(SimpleTestCase):
 class RailwayHealthCheckTests(SimpleTestCase):
     def test_railway_health_check_host_is_allowed(self):
         self.assertIn("healthcheck.railway.app", django_settings.ALLOWED_HOSTS)
+
+
+class DjangoAdminBrandingTests(SimpleTestCase):
+    def test_admin_is_english_and_uses_bargdanesh_branding(self):
+        self.assertEqual(django_settings.LANGUAGE_CODE, "en-us")
+        self.assertEqual(admin.site.site_header, "BargDanesh Administration")
+        self.assertEqual(admin.site.site_title, "BargDanesh Administration")
+        self.assertEqual(admin.site.index_title, "Administration")
+        self.assertNotIn(
+            "django.middleware.locale.LocaleMiddleware",
+            django_settings.MIDDLEWARE,
+        )

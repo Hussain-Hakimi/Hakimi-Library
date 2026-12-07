@@ -5,6 +5,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+admin.site.site_header = "BargDanesh Administration"
+admin.site.site_title = "BargDanesh Administration"
+admin.site.index_title = "Administration"
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])

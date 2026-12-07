@@ -13,8 +13,8 @@ function getSiteUrl(): string {
 }
 
 export const metadata: Metadata = {
-  title: "کتابخانه حکیمی | Hakimi Library",
-  description: "A bilingual digital library for Persian-speaking readers.",
+  title: "برگ دانش | BargDanesh",
+  description: "Each leaf, a world of knowledge. A bilingual library and knowledge platform.",
   metadataBase: new URL(getSiteUrl()),
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },

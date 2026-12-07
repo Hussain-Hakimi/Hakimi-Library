@@ -6,4 +6,11 @@ describe("public interface translations", () => {
     expect(labels.fa.heroTitle).toBeTruthy();
     expect(labels.en.heroTitle).toBeTruthy();
   });
+
+  it("uses the BargDanesh brand and tagline in both languages", () => {
+    expect(labels.fa.brand).toBe("برگ دانش");
+    expect(labels.fa.tagline).toBe("هر برگ، جهانی از دانش");
+    expect(labels.en.brand).toBe("BargDanesh");
+    expect(labels.en.tagline).toBe("Each leaf, a world of knowledge");
+  });
 });
