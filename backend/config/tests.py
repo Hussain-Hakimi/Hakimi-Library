@@ -1,3 +1,4 @@
+from django.conf import settings as django_settings
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 from django.test import TestCase
@@ -62,3 +63,8 @@ class ProductionEnvironmentTests(SimpleTestCase):
 
     def test_production_accepts_configured_postgresql_and_smtp(self):
         validate_production_environment(self.environment)
+
+
+class RailwayHealthCheckTests(SimpleTestCase):
+    def test_railway_health_check_host_is_allowed(self):
+        self.assertIn("healthcheck.railway.app", django_settings.ALLOWED_HOSTS)
