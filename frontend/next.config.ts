@@ -1,3 +1,4 @@
+
 import type { NextConfig } from "next";
 
 function getBackendOrigin(): string {
@@ -10,6 +11,7 @@ function getBackendOrigin(): string {
   }
 
   let backendUrl: URL;
+
   try {
     backendUrl = new URL(configuredOrigin);
   } catch {
@@ -35,13 +37,22 @@ function getBackendOrigin(): string {
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: "standalone",
+
+  // Prevent Next.js from automatically changing trailing slashes.
+  // This is important when proxying requests to Django.
+  skipTrailingSlashRedirect: true,
+
   async rewrites() {
     const backendOrigin = getBackendOrigin();
 
     return [
       {
+        // Match requests under /api.
         source: "/api/:path*",
-        destination: `${backendOrigin}/api/:path*`,
+
+        // Always forward API requests with a trailing slash,
+        // as expected by Django's APPEND_SLASH behavior.
+        destination: `${backendOrigin}/api/:path*/`,
       },
     ];
   },
