@@ -7,7 +7,7 @@ The checks below were run against the current production-readiness changes. They
 | Django tests | Passed: 28 tests |
 | Django migration consistency | Passed: `makemigrations --check --dry-run` reported no changes |
 | Django production settings | Passed: `check --deploy` with synthetic PostgreSQL, HTTPS-origin, and SMTP settings |
-| Disposable PostgreSQL smoke test | Passed: applied all Django migrations, created the database cache table, and served the health endpoint through Gunicorn |
+| Disposable PostgreSQL smoke test | Passed: applied Django migrations and served the health endpoint through Gunicorn |
 | Backend container | Passed: Docker image built; static collection copied 163 files and post-processed 469 |
 | Frontend lint | Passed with 0 errors and 2 existing `<img>` optimization warnings |
 | Frontend TypeScript | Passed: `npm run typecheck` |
@@ -23,5 +23,5 @@ No model migrations were generated, and no production database, account, storage
 - Provision or attach the intended PostgreSQL service and set Railway variables as documented in [deployment.md](deployment.md).
 - Configure a real SMTP provider and verify password-reset delivery.
 - Configure private object storage before enabling PDF upload or signed reading workflows.
-- Run migrations and `createcachetable` against the intended database, then verify the Railway health check and authenticated frontend/API flows.
+- Run migrations against the intended database, then verify the Railway health check and authenticated frontend/API flows. The current in-process cache does not require `createcachetable`.
 - Configure Vercel's backend and site origins, deploy only when authorized, and run production smoke tests.
