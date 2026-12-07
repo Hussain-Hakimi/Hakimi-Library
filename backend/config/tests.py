@@ -13,6 +13,14 @@ class HealthCheckTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
 
+    def test_health_check_accepts_railway_health_check_host(self):
+        response = self.client.get(
+            reverse("health-check"),
+            HTTP_HOST="healthcheck.railway.app",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
 
 class ProductionEnvironmentTests(SimpleTestCase):
     def setUp(self):
