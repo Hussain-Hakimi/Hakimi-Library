@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Article, ArticleCategory, ArticleTag
+from .models import Article, ArticleCategory, ArticleMedia, ArticleTag
 
 
 class ArticleTagSerializer(serializers.ModelSerializer):
@@ -13,7 +13,7 @@ class ArticleCategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ArticleCategory
-        fields = ("name", "slug", "description", "article_count")
+        fields = ("id", "name", "slug", "description", "article_count")
 
 
 class ArticleListSerializer(serializers.ModelSerializer):
@@ -41,10 +41,19 @@ class ArticleListSerializer(serializers.ModelSerializer):
 
 
 class ArticleDetailSerializer(ArticleListSerializer):
+    cover_media_id = serializers.SerializerMethodField()
+
     class Meta(ArticleListSerializer.Meta):
         fields = ArticleListSerializer.Meta.fields + (
             "content",
             "seo_title",
             "seo_description",
             "created_at",
+            "cover_media_id",
         )
+
+    def get_cover_media_id(self, article):
+        return article.media.filter(
+            purpose=ArticleMedia.Purpose.COVER,
+            verified=True,
+        ).values_list("public_id", flat=True).first()

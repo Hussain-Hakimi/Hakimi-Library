@@ -1,8 +1,9 @@
 from django.test import TestCase
 from django.urls import reverse
+from unittest.mock import patch
 
 from apps.accounts.models import User
-from .models import Article, ArticleCategory
+from .models import Article, ArticleCategory, ArticleMedia
 
 
 class ArticleApiTests(TestCase):
@@ -104,6 +105,45 @@ class ArticleApiTests(TestCase):
         )
         self.assertEqual(publish.status_code, 403)
 
+    def test_editor_without_grant_cannot_publish_through_patch(self):
+        article = Article.objects.create(
+            title="Protected status",
+            slug="protected-status",
+            author=self.editor,
+            category=self.category,
+        )
+        self.client.force_login(self.editor)
+        response = self.client.patch(
+            reverse("admin-article-detail", kwargs={"pk": article.pk}),
+            {"status": Article.Status.PUBLISHED},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.DRAFT)
+
+    def test_editor_without_grant_cannot_unpublish_or_delete_published_articles(self):
+        article = Article.objects.create(
+            title="Published article",
+            slug="published-article-for-editor",
+            author=self.editor,
+            category=self.category,
+            status=Article.Status.PUBLISHED,
+        )
+        self.client.force_login(self.editor)
+        unpublish = self.client.patch(
+            reverse("admin-article-detail", kwargs={"pk": article.pk}),
+            {"status": Article.Status.DRAFT},
+            content_type="application/json",
+        )
+        delete = self.client.delete(
+            reverse("admin-article-detail", kwargs={"pk": article.pk})
+        )
+        self.assertEqual(unpublish.status_code, 403)
+        self.assertEqual(delete.status_code, 403)
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.PUBLISHED)
+
     def test_granted_editor_can_publish_and_unpublish(self):
         article = Article.objects.create(
             title="Granted draft",
@@ -139,3 +179,200 @@ class ArticleApiTests(TestCase):
             reverse("admin-article-publish", kwargs={"pk": article.pk})
         )
         self.assertEqual(response.status_code, 200)
+
+    def test_publishing_rejects_unverified_inline_media(self):
+        article = Article.objects.create(
+            title="Article with an unverified image",
+            slug="article-unverified-image",
+            author=self.publisher,
+            category=self.category,
+            content={
+                "type": "doc",
+                "content": [
+                    {
+                        "type": "image",
+                        "attrs": {
+                            "src": "/api/articles/media/00000000-0000-0000-0000-000000000000/",
+                            "media_id": "00000000-0000-0000-0000-000000000000",
+                        },
+                    }
+                ],
+            },
+        )
+        self.client.force_login(self.publisher)
+        response = self.client.post(
+            reverse("admin-article-publish", kwargs={"pk": article.pk})
+        )
+        self.assertEqual(response.status_code, 400)
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.DRAFT)
+
+    def test_verified_inline_media_can_be_published_and_served(self):
+        article = Article.objects.create(
+            title="Article with image",
+            slug="article-with-image",
+            author=self.publisher,
+            category=self.category,
+        )
+        media = ArticleMedia.objects.create(
+            article=article,
+            uploaded_by=self.publisher,
+            storage_key="articles/inline/image.png",
+            original_filename="image.png",
+            content_type="image/png",
+            size_bytes=8,
+            purpose=ArticleMedia.Purpose.INLINE,
+            verified=True,
+        )
+        article.content = {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "image",
+                    "attrs": {
+                        "src": f"/api/articles/media/{media.public_id}/",
+                        "media_id": str(media.public_id),
+                    },
+                }
+            ],
+        }
+        article.save()
+        self.client.force_login(self.publisher)
+        published = self.client.post(
+            reverse("admin-article-publish", kwargs={"pk": article.pk})
+        )
+        self.assertEqual(published.status_code, 200)
+        with patch(
+            "apps.articles.views.read_article_object",
+            return_value=b"\x89PNG\r\n\x1a\n",
+        ):
+            image = self.client.get(
+                reverse("article-media", kwargs={"public_id": media.public_id})
+            )
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image["Content-Type"], "image/png")
+        self.assertEqual(image["X-Content-Type-Options"], "nosniff")
+
+    def test_draft_article_media_is_not_public(self):
+        article = Article.objects.create(
+            title="Draft with image",
+            slug="draft-with-image",
+            author=self.editor,
+            category=self.category,
+        )
+        media = ArticleMedia.objects.create(
+            article=article,
+            uploaded_by=self.editor,
+            storage_key="articles/inline/draft.png",
+            original_filename="draft.png",
+            content_type="image/png",
+            size_bytes=8,
+            purpose=ArticleMedia.Purpose.INLINE,
+            verified=True,
+        )
+        response = self.client.get(
+            reverse("article-media", kwargs={"public_id": media.public_id})
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_media_verification_checks_signature_and_stored_metadata(self):
+        article = Article.objects.create(
+            title="Media verification",
+            slug="media-verification",
+            author=self.editor,
+            category=self.category,
+        )
+        media = ArticleMedia.objects.create(
+            article=article,
+            uploaded_by=self.editor,
+            storage_key="articles/inline/check.png",
+            original_filename="check.png",
+            content_type="image/png",
+            size_bytes=8,
+            purpose=ArticleMedia.Purpose.INLINE,
+        )
+        self.client.force_login(self.editor)
+        with (
+            patch(
+                "apps.articles.views.head_article_object",
+                return_value={"ContentLength": 8, "ContentType": "image/png"},
+            ),
+            patch(
+                "apps.articles.views.article_object_signature",
+                return_value=b"\x89PNG\r\n\x1a\n",
+            ),
+        ):
+            response = self.client.post(
+                reverse(
+                    "admin-article-media-verify",
+                    kwargs={"public_id": media.public_id},
+                )
+            )
+        self.assertEqual(response.status_code, 200)
+        media.refresh_from_db()
+        self.assertTrue(media.verified)
+
+    def test_media_verification_rejects_mismatched_magic_bytes(self):
+        article = Article.objects.create(
+            title="Invalid media",
+            slug="invalid-media",
+            author=self.editor,
+            category=self.category,
+        )
+        media = ArticleMedia.objects.create(
+            article=article,
+            uploaded_by=self.editor,
+            storage_key="articles/inline/not-a-png.png",
+            original_filename="not-a-png.png",
+            content_type="image/png",
+            size_bytes=8,
+            purpose=ArticleMedia.Purpose.INLINE,
+        )
+        self.client.force_login(self.editor)
+        with (
+            patch(
+                "apps.articles.views.head_article_object",
+                return_value={"ContentLength": 8, "ContentType": "image/png"},
+            ),
+            patch(
+                "apps.articles.views.article_object_signature",
+                return_value=b"not a png",
+            ),
+        ):
+            response = self.client.post(
+                reverse(
+                    "admin-article-media-verify",
+                    kwargs={"public_id": media.public_id},
+                )
+            )
+        self.assertEqual(response.status_code, 400)
+        media.refresh_from_db()
+        self.assertFalse(media.verified)
+
+    def test_staff_upload_creates_private_media_record_and_signed_url(self):
+        article = Article.objects.create(
+            title="Upload media",
+            slug="upload-media",
+            author=self.editor,
+            category=self.category,
+        )
+        self.client.force_login(self.editor)
+        with patch(
+            "apps.articles.views.article_upload_url",
+            return_value="https://private-storage.example.invalid/signed",
+        ):
+            response = self.client.post(
+                reverse("admin-article-media-upload"),
+                {
+                    "article_id": article.pk,
+                    "filename": "cover.png",
+                    "size_bytes": 100,
+                    "content_type": "image/png",
+                    "purpose": "cover",
+                },
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 201)
+        media = ArticleMedia.objects.get(public_id=response.json()["public_id"])
+        self.assertFalse(media.verified)
+        self.assertTrue(media.storage_key.startswith("articles/covers/"))

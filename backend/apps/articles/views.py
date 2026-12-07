@@ -1,8 +1,11 @@
+from botocore.exceptions import BotoCoreError, ClientError
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from django.views.decorators.cache import cache_page
-from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
@@ -12,17 +15,27 @@ from apps.accounts.permissions import (
     CanPublishArticles,
     IsEditorOrAdministrator,
 )
+from apps.accounts.models import User
 from apps.audit.models import AuditLog
-from .models import Article, ArticleCategory, ArticleTag
+from .models import Article, ArticleCategory, ArticleMedia, ArticleTag
 from .serializers import (
     ArticleCategorySerializer,
     ArticleDetailSerializer,
     ArticleListSerializer,
 )
-from .storage import article_storage_key, article_upload_url
+from .storage import (
+    article_object_prefix,
+    article_object_signature,
+    article_storage_key,
+    article_upload_url,
+    head_article_object,
+    image_type_matches,
+    read_article_object,
+)
 
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
 class ArticlePagination(PageNumberPagination):
@@ -41,6 +54,13 @@ def audit(request, action, article, detail=None):
     )
 
 
+def validation_response(exc):
+    return Response(
+        {"detail": exc.messages[0], "errors": exc.message_dict},
+        status=400,
+    )
+
+
 def sanitize_content(value):
     if isinstance(value, dict):
         node_type = value.get("type")
@@ -53,10 +73,27 @@ def sanitize_content(value):
             if key == "attrs" and isinstance(item, dict):
                 attrs = {}
                 for attr_key, attr_value in item.items():
-                    if isinstance(attr_value, str) and attr_value.lower().startswith(
-                        ("javascript:", "vbscript:", "data:text/html")
-                    ):
+                    if attr_key not in {"href", "src", "alt", "title", "media_id"}:
                         continue
+                    if attr_key in {"href", "src"} and isinstance(attr_value, str):
+                        value = attr_value.strip()
+                        lowered = value.lower()
+                        if lowered.startswith(
+                            ("javascript:", "vbscript:", "data:", "//")
+                        ):
+                            continue
+                        if (
+                            value.startswith("//")
+                            or value.startswith("/\\")
+                            or "\\" in value
+                            or (
+                                not value.startswith("/")
+                                and not lowered.startswith(
+                                    ("https://", "http://", "mailto:")
+                                )
+                            )
+                        ):
+                            continue
                     attrs[attr_key] = attr_value
                 cleaned[key] = attrs
             else:
@@ -82,8 +119,6 @@ def article_from_request(article, data):
         "title",
         "slug",
         "excerpt",
-        "cover_image_key",
-        "cover_image_url",
         "language",
         "status",
         "featured",
@@ -94,6 +129,20 @@ def article_from_request(article, data):
             setattr(article, field, data[field])
     if "content" in data:
         article.content = sanitize_content(data["content"]) or {}
+    if "cover_media_id" in data:
+        if not data["cover_media_id"]:
+            article.cover_image_key = ""
+            article.cover_image_url = ""
+        else:
+            media = get_object_or_404(
+                ArticleMedia,
+                public_id=data["cover_media_id"],
+                article=article,
+                purpose=ArticleMedia.Purpose.COVER,
+                verified=True,
+            )
+            article.cover_image_key = media.storage_key
+            article.cover_image_url = f"/api/articles/media/{media.public_id}/"
     if "category" in data:
         article.category = get_object_or_404(
             ArticleCategory,
@@ -177,6 +226,40 @@ def article_category_list(request):
 
 @api_view(["GET", "POST"])
 @permission_classes([IsEditorOrAdministrator])
+def admin_article_category_list(request):
+    if request.method == "GET":
+        return Response(
+            ArticleCategorySerializer(
+                ArticleCategory.objects.annotate(
+                    article_count=Count(
+                        "articles",
+                        filter=Q(articles__status=Article.Status.PUBLISHED),
+                    )
+                ),
+                many=True,
+            ).data
+        )
+    name = str(request.data.get("name", "")).strip()
+    if not name:
+        return Response({"detail": "name is required."}, status=400)
+    category, created = ArticleCategory.objects.get_or_create(
+        name=name,
+        defaults={
+            "slug": str(request.data.get("slug", "")).strip()
+            or slugify(name, allow_unicode=True),
+            "description": str(request.data.get("description", "")),
+        },
+    )
+    if not created:
+        return Response({"detail": "A category with this name already exists."}, status=409)
+    return Response(
+        ArticleCategorySerializer(category).data,
+        status=201,
+    )
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsEditorOrAdministrator])
 def admin_article_list_create(request):
     if request.method == "GET":
         queryset = (
@@ -204,19 +287,22 @@ def admin_article_list_create(request):
     title = str(request.data.get("title", "")).strip()
     if not title:
         return Response({"detail": "title is required."}, status=400)
-    article = Article.objects.create(
-        title=title,
-        excerpt=str(request.data.get("excerpt", "")),
-        content=sanitize_content(request.data.get("content", {}) or {}) or {},
-        author=request.user,
-        category=category,
-        language=request.data.get("language", Article.Language.PERSIAN),
-        status=Article.Status.DRAFT,
-        featured=bool(request.data.get("featured", False)),
-        seo_title=str(request.data.get("seo_title", "")),
-        seo_description=str(request.data.get("seo_description", "")),
-    )
-    article = article_from_request(article, request.data)
+    try:
+        article = Article.objects.create(
+            title=title,
+            excerpt=str(request.data.get("excerpt", "")),
+            content=sanitize_content(request.data.get("content", {}) or {}) or {},
+            author=request.user,
+            category=category,
+            language=request.data.get("language", Article.Language.PERSIAN),
+            status=Article.Status.DRAFT,
+            featured=bool(request.data.get("featured", False)),
+            seo_title=str(request.data.get("seo_title", "")),
+            seo_description=str(request.data.get("seo_description", "")),
+        )
+        article = article_from_request(article, request.data)
+    except ValidationError as exc:
+        return validation_response(exc)
     audit(request, "article_create", article)
     return Response(ArticleDetailSerializer(article).data, status=201)
 
@@ -228,19 +314,30 @@ def admin_article_detail(request, pk):
     if request.method == "GET":
         return Response(ArticleDetailSerializer(article).data)
     if request.method == "DELETE":
-        audit(request, "article_delete", article)
-        article.delete()
-        return Response(status=204)
-    if request.data.get("status") == Article.Status.PUBLISHED:
-        if not (
-            request.user.role in {request.user.Role.SUPER_ADMIN, request.user.Role.ADMIN}
+        if article.status == Article.Status.PUBLISHED and not (
+            request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}
             or request.user.can_publish_articles
         ):
             return Response(
-                {"detail": "You do not have permission to publish articles."},
+                {"detail": "You do not have permission to delete a published article."},
                 status=403,
             )
-    article = article_from_request(article, request.data)
+        audit(request, "article_delete", article)
+        article.delete()
+        return Response(status=204)
+    if "status" in request.data and request.data["status"] != article.status:
+        if not (
+            request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}
+            or request.user.can_publish_articles
+        ):
+            return Response(
+                {"detail": "You do not have permission to change publishing status."},
+                status=403,
+            )
+    try:
+        article = article_from_request(article, request.data)
+    except ValidationError as exc:
+        return validation_response(exc)
     audit(request, "article_update", article)
     return Response(ArticleDetailSerializer(article).data)
 
@@ -250,7 +347,10 @@ def admin_article_detail(request, pk):
 def admin_article_publish(request, pk):
     article = get_object_or_404(Article, pk=pk)
     article.status = Article.Status.PUBLISHED
-    article.save()
+    try:
+        article.save()
+    except ValidationError as exc:
+        return validation_response(exc)
     audit(request, "article_publish", article)
     return Response(ArticleDetailSerializer(article).data)
 
@@ -270,6 +370,14 @@ def admin_article_unpublish(request, pk):
 def admin_article_media_upload(request):
     filename = str(request.data.get("filename", "")).strip()
     content_type = str(request.data.get("content_type", "")).strip().lower()
+    article = get_object_or_404(Article, pk=request.data.get("article_id"))
+    if not filename or len(filename) > 255:
+        return Response({"detail": "A valid filename is required."}, status=400)
+    if content_type not in IMAGE_TYPES:
+        return Response(
+            {"detail": "Only JPEG, PNG, and WebP images are allowed."},
+            status=400,
+        )
     try:
         size = int(request.data.get("size_bytes"))
     except (TypeError, ValueError):
@@ -279,17 +387,125 @@ def admin_article_media_upload(request):
             {"detail": "File size must be between 1 byte and 10 MB."},
             status=400,
         )
+    purpose = (
+        ArticleMedia.Purpose.COVER
+        if request.data.get("purpose") == "cover"
+        else ArticleMedia.Purpose.INLINE
+    )
     namespace = (
         "articles/covers"
-        if request.data.get("purpose") == "cover"
+        if purpose == ArticleMedia.Purpose.COVER
         else "articles/inline"
     )
     key = article_storage_key(filename, namespace)
+    media = ArticleMedia.objects.create(
+        article=article,
+        uploaded_by=request.user,
+        storage_key=key,
+        original_filename=filename,
+        content_type=content_type,
+        size_bytes=size,
+        purpose=purpose,
+    )
     try:
         url = article_upload_url(key, content_type)
-    except (ValueError, Exception) as exc:
-        return Response({"detail": str(exc)}, status=400)
+    except ImproperlyConfigured as exc:
+        media.delete()
+        return Response({"detail": str(exc)}, status=503)
+    except BotoCoreError:
+        media.delete()
+        raise
     return Response(
-        {"storage_key": key, "upload_url": url, "expires_in": 900},
+        {
+            "public_id": media.public_id,
+            "storage_key": key,
+            "upload_url": url,
+            "expires_in": 900,
+        },
         status=201,
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsEditorOrAdministrator])
+def admin_article_media_verify(request, public_id):
+    media = get_object_or_404(
+        ArticleMedia.objects.select_related("article"),
+        public_id=public_id,
+    )
+    try:
+        metadata = head_article_object(media.storage_key)
+        signature = article_object_signature(media.storage_key)
+    except (ClientError, BotoCoreError):
+        return Response({"detail": "Uploaded image was not found in storage."}, status=400)
+    except ImproperlyConfigured as exc:
+        return Response({"detail": str(exc)}, status=503)
+    if (
+        not article_object_prefix(media.storage_key)
+        or metadata.get("ContentLength") != media.size_bytes
+        or metadata.get("ContentLength", 0) > MAX_IMAGE_BYTES
+        or metadata.get("ContentType") != media.content_type
+        or not image_type_matches(media.content_type, signature)
+    ):
+        return Response(
+            {"detail": "Storage image failed type or size validation."},
+            status=400,
+        )
+    media.verified = True
+    media.save(update_fields=["verified"])
+    audit(request, "article_media_verify", media.article, {"media_id": str(media.public_id)})
+    return Response(
+        {
+            "public_id": media.public_id,
+            "url": f"/api/articles/media/{media.public_id}/",
+            "purpose": media.purpose,
+        }
+    )
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def article_media(request, public_id):
+    media = get_object_or_404(
+        ArticleMedia.objects.select_related("article"),
+        public_id=public_id,
+        verified=True,
+    )
+    if media.article.status != Article.Status.PUBLISHED:
+        user = request.user
+        if not (
+            user.is_authenticated
+            and user.is_active
+            and not user.is_suspended
+            and user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN, User.Role.EDITOR}
+        ):
+            return Response(status=404)
+    try:
+        contents = read_article_object(media.storage_key)
+    except ImproperlyConfigured as exc:
+        return Response({"detail": str(exc)}, status=503)
+    except (ClientError, BotoCoreError):
+        return Response({"detail": "Article image is temporarily unavailable."}, status=503)
+    response = HttpResponse(contents, content_type=media.content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Disposition"] = "inline"
+    response["Cache-Control"] = (
+        "public, max-age=3600"
+        if media.article.status == Article.Status.PUBLISHED
+        else "private, no-store"
+    )
+    return response
+
+
+def referenced_media_ids(content):
+    result = set()
+    if isinstance(content, dict):
+        attrs = content.get("attrs")
+        if isinstance(attrs, dict) and attrs.get("media_id"):
+            result.add(str(attrs["media_id"]))
+        for value in content.values():
+            result.update(referenced_media_ids(value))
+    elif isinstance(content, list):
+        for value in content:
+            result.update(referenced_media_ids(value))
+    return result

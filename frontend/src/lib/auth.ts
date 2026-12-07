@@ -5,6 +5,7 @@ export type User = {
   first_name: string;
   last_name: string;
   role: string;
+  can_publish_articles?: boolean;
 };
 
 const API_BASE = "/api";

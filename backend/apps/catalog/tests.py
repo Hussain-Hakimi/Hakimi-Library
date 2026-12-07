@@ -87,3 +87,26 @@ class AdminUserManagementTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+    def test_admin_can_grant_article_publishing_to_an_editor(self):
+        editor = User.objects.create_user(
+            username="article-editor",
+            password="a-secure-password",
+            role=User.Role.EDITOR,
+        )
+        response = self.client.patch(
+            reverse("admin-users"),
+            {"id": editor.pk, "can_publish_articles": True},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        editor.refresh_from_db()
+        self.assertTrue(editor.can_publish_articles)
+
+    def test_publishing_grant_cannot_be_assigned_to_a_member(self):
+        response = self.client.patch(
+            reverse("admin-users"),
+            {"id": self.suspended_user.pk, "can_publish_articles": True},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)

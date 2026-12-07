@@ -48,3 +48,38 @@ def head_article_object(key: str):
         Bucket=settings.OBJECT_STORAGE_BUCKET,
         Key=key,
     )
+
+
+def article_object_prefix(key: str) -> bool:
+    return key.startswith(("articles/covers/", "articles/inline/"))
+
+
+def article_object_signature(key: str) -> bytes:
+    response = client().get_object(
+        Bucket=settings.OBJECT_STORAGE_BUCKET,
+        Key=key,
+        Range="bytes=0-11",
+    )
+    return response["Body"].read()
+
+
+def read_article_object(key: str) -> bytes:
+    response = client().get_object(
+        Bucket=settings.OBJECT_STORAGE_BUCKET,
+        Key=key,
+    )
+    return response["Body"].read()
+
+
+def image_type_matches(content_type: str, signature: bytes) -> bool:
+    if content_type == "image/jpeg":
+        return signature.startswith(b"\xff\xd8\xff")
+    if content_type == "image/png":
+        return signature.startswith(b"\x89PNG\r\n\x1a\n")
+    if content_type == "image/webp":
+        return (
+            len(signature) >= 12
+            and signature.startswith(b"RIFF")
+            and signature[8:12] == b"WEBP"
+        )
+    return False

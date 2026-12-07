@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getArticle } from "@/lib/articles";
+import { ArticleContent } from "@/components/articles/article-content";
+import { getArticle, getArticles } from "@/lib/articles";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -20,6 +21,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: "article",
       images: article.cover_image_url ? [article.cover_image_url] : undefined,
     },
+    twitter: {
+      card: article.cover_image_url ? "summary_large_image" : "summary",
+      title,
+      description,
+      images: article.cover_image_url ? [article.cover_image_url] : undefined,
+    },
   };
 }
 
@@ -28,19 +35,39 @@ export default async function ArticleDetailPage({ params }: Props) {
   const article = await getArticle(slug);
   if (!article) notFound();
 
-  const text = JSON.stringify(article.content ?? {});
-  const wordCount = text
-    .replace(/[{}"]/g, " ")
-    .replace(/[[\],]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean).length;
+  const [relatedResponse] = await Promise.all([
+    getArticles(`category=${encodeURIComponent(article.category.slug)}&page_size=4`),
+  ]);
+  const related = relatedResponse?.results.filter((item) => item.slug !== slug).slice(0, 3) ?? [];
+  const wordCount = countWords(article.content);
   const readingTime = Math.max(1, Math.ceil(wordCount / 220));
   const publishedDate = article.published_at
     ? new Date(article.published_at).toLocaleDateString("en")
     : null;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const articleUrl = new URL(`/articles/${article.slug}`, siteUrl).toString();
+  const coverImage = article.cover_image_url
+    ? new URL(article.cover_image_url, siteUrl).toString()
+    : undefined;
 
   return (
     <article className="article-detail container">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: article.title,
+            description: article.seo_description || article.excerpt,
+            datePublished: article.published_at,
+            dateModified: article.updated_at,
+            author: { "@type": "Person", name: article.author },
+            image: coverImage,
+            mainEntityOfPage: articleUrl,
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
       <header>
         <p className="eyebrow">{article.category.name}</p>
         <h1>{article.title}</h1>
@@ -60,76 +87,40 @@ export default async function ArticleDetailPage({ params }: Props) {
         />
       ) : null}
       <div className="article-prose">
-        <ContentDocument content={article.content} />
+        <ArticleContent content={article.content} />
       </div>
+      {article.tags.length > 0 && (
+        <div className="article-tags" aria-label="Article tags">
+          {article.tags.map((tag) => <span key={tag.slug}>{tag.name}</span>)}
+        </div>
+      )}
+      {related.length > 0 && (
+        <section className="related-articles">
+          <h2>Related articles</h2>
+          <div className="related-article-grid">
+            {related.map((item) => (
+              <a key={item.slug} href={`/articles/${item.slug}`}>
+                <span>{item.category.name}</span>
+                <strong>{item.title}</strong>
+                {item.excerpt && <small>{item.excerpt}</small>}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </article>
   );
 }
 
-function ContentDocument({
-  content,
-}: {
-  content?: Record<string, unknown>;
-}) {
-  if (!content) return null;
-  const nodes = Array.isArray(content.content)
-    ? content.content as Array<Record<string, unknown>>
-    : [];
-  return <>{nodes.map((node, index) => <ContentNode key={index} node={node} />)}</>;
-}
-
-function ContentNode({ node }: { node: Record<string, unknown> }) {
-  const type = node.type;
-  const children = Array.isArray(node.content)
-    ? node.content as Array<Record<string, unknown>>
-    : [];
-  if (type === "paragraph") {
-    return <p>{children.map((child, index) => <InlineNode key={index} node={child} />)}</p>;
-  }
-  if (type === "heading") {
-    const attrs = node.attrs as { level?: number } | undefined;
-    const level = Math.min(6, Math.max(2, attrs?.level || 2));
-    const HeadingTag = `h${level}` as "h2" | "h3" | "h4" | "h5" | "h6";
-    return <HeadingTag>{children.map((child, index) => <InlineNode key={index} node={child} />)}</HeadingTag>;
-  }
-  if (type === "blockquote") {
-    return <blockquote>{children.map((child, index) => <ContentNode key={index} node={child} />)}</blockquote>;
-  }
-  if (type === "bulletList") {
-    return <ul>{children.map((child, index) => <ContentNode key={index} node={child} />)}</ul>;
-  }
-  if (type === "orderedList") {
-    return <ol>{children.map((child, index) => <ContentNode key={index} node={child} />)}</ol>;
-  }
-  if (type === "listItem") {
-    return <li>{children.map((child, index) => <ContentNode key={index} node={child} />)}</li>;
-  }
-  if (type === "image") {
-    const attrs = node.attrs as { src?: string; alt?: string; title?: string } | undefined;
-    if (!attrs?.src) return null;
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={attrs.src} alt={attrs.alt || ""} title={attrs.title} />
-    );
-  }
-  if (children.length) {
-    return <>{children.map((child, index) => <ContentNode key={index} node={child} />)}</>;
-  }
-  return null;
-}
-
-function InlineNode({ node }: { node: Record<string, unknown> }) {
-  if (node.type === "text") {
-    let text: React.ReactNode = typeof node.text === "string" ? node.text : "";
-    const marks = Array.isArray(node.marks)
-      ? node.marks as Array<{ type?: string; attrs?: Record<string, string> }>
-      : [];
-    if (marks.some((mark) => mark.type === "bold")) text = <strong>{text}</strong>;
-    if (marks.some((mark) => mark.type === "italic")) text = <em>{text}</em>;
-    const link = marks.find((mark) => mark.type === "link");
-    if (link?.attrs?.href) text = <a href={link.attrs.href}>{text}</a>;
-    return text;
-  }
-  if (node.type === "hardBreak") return <br />;
-  return null;
+function countWords(value: unknown): number {
+  if (!value || typeof value !== "object") return 0;
+  if (Array.isArray(value)) return value.reduce((count, item) => count + countWords(item), 0);
+  const record = value as Record<string, unknown>;
+  const ownWords = typeof record.text === "string"
+    ? record.text.trim().split(/\s+/).filter(Boolean).length
+    : 0;
+  return ownWords + Object.values(record).reduce<number>(
+    (count, item) => count + countWords(item),
+    0,
+  );
 }

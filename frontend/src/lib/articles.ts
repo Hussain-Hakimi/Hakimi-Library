@@ -1,5 +1,6 @@
 export type ArticleTag = { name: string; slug: string };
 export type ArticleCategory = {
+  id?: number;
   name: string;
   slug: string;
   description: string;

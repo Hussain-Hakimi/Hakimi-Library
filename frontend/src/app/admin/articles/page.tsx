@@ -1,0 +1,466 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import type { JSONContent } from "@tiptap/core";
+import { ArticleContent } from "@/components/articles/article-content";
+import { RichTextEditor } from "@/components/articles/rich-text-editor";
+import { api, currentUser } from "@/lib/auth";
+import type { User } from "@/lib/auth";
+import type { Article, ArticleCategory, PaginatedArticles } from "@/lib/articles";
+
+type ArticleDraft = Article & { cover_media_id?: string | null };
+type UploadTicket = {
+  public_id: string;
+  upload_url: string;
+  expires_in: number;
+};
+type VerifiedMedia = { public_id: string; url: string; purpose: string };
+
+const EMPTY_CONTENT: JSONContent = {
+  type: "doc",
+  content: [{ type: "paragraph" }],
+};
+
+export default function ArticleManagementPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [categories, setCategories] = useState<ArticleCategory[]>([]);
+  const [article, setArticle] = useState<ArticleDraft | null>(null);
+  const [content, setContent] = useState<JSONContent>(EMPTY_CONTENT);
+  const [tagNames, setTagNames] = useState("");
+  const [preview, setPreview] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadArticles = useCallback(async () => {
+    const data = await api<PaginatedArticles>("/admin/articles/");
+    setArticles(data.results);
+  }, []);
+
+  useEffect(() => {
+    currentUser()
+      .then(async (current) => {
+        if (!["super_admin", "admin", "editor"].includes(current.role)) {
+          throw new Error("Not permitted");
+        }
+        setUser(current);
+        const [categoryList] = await Promise.all([
+          api<ArticleCategory[]>("/admin/article-categories/"),
+          loadArticles(),
+        ]);
+        setCategories(categoryList);
+      })
+      .catch(() => router.replace("/account"));
+  }, [loadArticles, router]);
+
+  function startNewArticle() {
+    setArticle({
+      id: 0,
+      title: "",
+      slug: "",
+      excerpt: "",
+      cover_image_url: "",
+      cover_media_id: null,
+      author: "",
+      category: categories[0] ?? { name: "", slug: "", description: "" },
+      tags: [],
+      language: "fa",
+      status: "draft",
+      featured: false,
+      published_at: null,
+      updated_at: "",
+      content: EMPTY_CONTENT as Record<string, unknown>,
+      seo_title: "",
+      seo_description: "",
+    });
+    setContent(EMPTY_CONTENT);
+    setTagNames("");
+    setPreview(false);
+    setMessage("");
+  }
+
+  async function editArticle(summary: Article) {
+    setBusy(true);
+    try {
+      const detail = await api<ArticleDraft>(`/admin/articles/${summary.id}/`);
+      setArticle(detail);
+      setContent((detail.content as JSONContent | undefined) ?? EMPTY_CONTENT);
+      setTagNames(detail.tags.map((tag) => tag.name).join(", "));
+      setPreview(false);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not load article.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveDraft(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (!article) return null;
+    if (!article.title.trim() || !article.category?.slug) {
+      setMessage("Enter a title and select a category before saving.");
+      return null;
+    }
+    setBusy(true);
+    setMessage("");
+    const payload = {
+      title: article.title,
+      slug: article.slug,
+      excerpt: article.excerpt,
+      content,
+      category: categories.find((item) => item.slug === article.category.slug)?.id,
+      language: article.language,
+      featured: article.featured,
+      seo_title: article.seo_title || "",
+      seo_description: article.seo_description || "",
+      tags: tagNames.split(",").map((tag) => tag.trim()).filter(Boolean),
+      cover_media_id: article.cover_media_id ?? "",
+    };
+    try {
+      const saved = article.id
+        ? await api<ArticleDraft>(`/admin/articles/${article.id}/`, {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          })
+        : await api<ArticleDraft>("/admin/articles/", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+      setArticle(saved);
+      await loadArticles();
+      setMessage("Draft saved.");
+      return saved;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save draft.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadMedia(file: File, purpose: "cover" | "inline") {
+    if (!article) throw new Error("Create or save the draft before adding images.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      throw new Error("Choose a JPEG, PNG, or WebP image.");
+    }
+    if (file.size < 1 || file.size > 10 * 1024 * 1024) {
+      throw new Error("Images must be 10 MB or smaller.");
+    }
+    const saved = article.id ? article : await saveDraft();
+    if (!saved?.id) throw new Error("Save the article draft before uploading images.");
+    const ticket = await api<UploadTicket>("/admin/articles/media/upload/", {
+      method: "POST",
+      body: JSON.stringify({
+        article_id: saved.id,
+        filename: file.name,
+        size_bytes: file.size,
+        content_type: file.type,
+        purpose,
+      }),
+    });
+    const uploaded = await fetch(ticket.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!uploaded.ok) throw new Error("The image could not be uploaded to private storage.");
+    const verified = await api<VerifiedMedia>(
+      `/admin/articles/media/${ticket.public_id}/verify/`,
+      { method: "POST" },
+    );
+    return verified;
+  }
+
+  async function uploadInlineImage(file: File) {
+    try {
+      const media = await uploadMedia(file, "inline");
+      setMessage("Image uploaded and verified.");
+      return { public_id: media.public_id, url: media.url };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Image upload failed.";
+      setMessage(message);
+      throw error;
+    }
+  }
+
+  async function uploadCover(file?: File) {
+    if (!file) return;
+    try {
+      const media = await uploadMedia(file, "cover");
+      setArticle((current) =>
+        current
+          ? {
+              ...current,
+              cover_media_id: media.public_id,
+              cover_image_url: media.url,
+            }
+          : current,
+      );
+      setMessage("Cover uploaded and verified. Save the draft to attach it.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Cover upload failed.");
+    }
+  }
+
+  async function publishArticle() {
+    const saved = await saveDraft();
+    if (!saved?.id) return;
+    setBusy(true);
+    try {
+      const published = await api<ArticleDraft>(
+        `/admin/articles/${saved.id}/publish/`,
+        { method: "POST" },
+      );
+      setArticle(published);
+      await loadArticles();
+      setMessage("Article published.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not publish article.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unpublishArticle() {
+    if (!article?.id) return;
+    setBusy(true);
+    try {
+      const updated = await api<ArticleDraft>(
+        `/admin/articles/${article.id}/unpublish/`,
+        { method: "POST" },
+      );
+      setArticle(updated);
+      await loadArticles();
+      setMessage("Article unpublished.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not unpublish article.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeArticle() {
+    if (!article?.id || !window.confirm("Delete this article permanently?")) return;
+    setBusy(true);
+    try {
+      await api(`/admin/articles/${article.id}/`, { method: "DELETE" });
+      setArticle(null);
+      await loadArticles();
+      setMessage("Article deleted.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not delete article.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    try {
+      const category = await api<ArticleCategory & { id: number }>(
+        "/admin/article-categories/",
+        { method: "POST", body: JSON.stringify(data) },
+      );
+      setCategories((current) => [...current, category]);
+      setArticle((current) =>
+        current ? { ...current, category } : current,
+      );
+      form.reset();
+      setMessage("Category created.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not create category.");
+    }
+  }
+
+  if (!user) {
+    return <section className="library-page container">Checking article access…</section>;
+  }
+
+  const canPublish =
+    user.role === "super_admin" ||
+    user.role === "admin" ||
+    Boolean(user.can_publish_articles);
+
+  return (
+    <section className="admin-page article-admin container">
+      <p className="eyebrow">Publishing</p>
+      <h1>Article management</h1>
+      <p className="admin-intro">
+        Save drafts, preview content, then publish when it is ready.
+      </p>
+      <div className="article-admin-actions">
+        <Link className="button secondary" href="/admin">Admin dashboard</Link>
+        <button className="button primary" type="button" onClick={startNewArticle}>
+          New article
+        </button>
+      </div>
+      {message && <p className="form-message" role="status">{message}</p>}
+      <div className="article-admin-layout">
+        <aside className="article-admin-list" aria-label="Articles">
+          <h2>All articles</h2>
+          {articles.length ? articles.map((item) => (
+            <button
+              type="button"
+              className={article?.id === item.id ? "selected" : ""}
+              key={item.id}
+              onClick={() => editArticle(item)}
+              disabled={busy}
+            >
+              <strong>{item.title}</strong>
+              <span>{item.status} · {item.language}</span>
+            </button>
+          )) : <p>No articles yet.</p>}
+        </aside>
+        {article && (
+          <form className="article-editor-form" onSubmit={saveDraft}>
+            <div className="article-editor-heading">
+              <h2>{article.id ? "Edit article" : "Create article"}</h2>
+              <span className={`status-pill status-${article.status}`}>{article.status}</span>
+            </div>
+            <label>Title
+              <input
+                required
+                maxLength={500}
+                value={article.title}
+                onChange={(event) => setArticle({ ...article, title: event.target.value })}
+              />
+            </label>
+            <label>Slug
+              <input
+                value={article.slug}
+                onChange={(event) => setArticle({ ...article, slug: event.target.value })}
+                placeholder="Generated from the title"
+              />
+            </label>
+            <label>Excerpt
+              <textarea
+                maxLength={1000}
+                rows={3}
+                value={article.excerpt}
+                onChange={(event) => setArticle({ ...article, excerpt: event.target.value })}
+              />
+            </label>
+            <div className="editor-form-grid">
+              <label>Language
+                <select
+                  value={article.language}
+                  onChange={(event) => setArticle({ ...article, language: event.target.value as "fa" | "en" })}
+                >
+                  <option value="fa">Persian / Dari</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <label>Category
+                <select
+                  value={article.category.slug}
+                  required
+                  onChange={(event) => setArticle({
+                    ...article,
+                    category: categories.find((category) => category.slug === event.target.value) ?? article.category,
+                  })}
+                >
+                  <option value="">Select category</option>
+                  {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <label>Tags, separated by commas
+              <input value={tagNames} onChange={(event) => setTagNames(event.target.value)} />
+            </label>
+            <label className="article-check">
+              <input
+                type="checkbox"
+                checked={article.featured}
+                onChange={(event) => setArticle({ ...article, featured: event.target.checked })}
+              />
+              Featured article
+            </label>
+            <label>Cover image
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => {
+                  void uploadCover(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            {article.cover_image_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="article-cover-preview" src={article.cover_image_url} alt="Current cover" />
+            )}
+            <section className="editor-section">
+              <div className="editor-section-title">
+                <h3>Article content</h3>
+                <button type="button" onClick={() => setPreview(!preview)}>
+                  {preview ? "Continue editing" : "Preview"}
+                </button>
+              </div>
+              {preview ? (
+                <div className="article-prose article-preview">
+                  <ArticleContent content={content as Record<string, unknown>} />
+                </div>
+              ) : (
+                <RichTextEditor
+                  key={article.id || "new"}
+                  content={content}
+                  onChange={setContent}
+                  onUploadImage={uploadInlineImage}
+                  disabled={busy}
+                />
+              )}
+            </section>
+            <section className="editor-section">
+              <h3>Search and sharing</h3>
+              <label>SEO title
+                <input
+                  maxLength={160}
+                  value={article.seo_title ?? ""}
+                  onChange={(event) => setArticle({ ...article, seo_title: event.target.value })}
+                />
+              </label>
+              <label>SEO description
+                <textarea
+                  maxLength={320}
+                  rows={2}
+                  value={article.seo_description ?? ""}
+                  onChange={(event) => setArticle({ ...article, seo_description: event.target.value })}
+                />
+              </label>
+            </section>
+            <div className="article-form-actions">
+              <button className="button secondary" type="submit" disabled={busy}>Save draft</button>
+              {canPublish && (
+                article.status === "published" ? (
+                  <button className="button secondary" type="button" disabled={busy} onClick={unpublishArticle}>Unpublish</button>
+                ) : (
+                  <button className="button primary" type="button" disabled={busy} onClick={publishArticle}>Publish</button>
+                )
+              )}
+              {article.id > 0 && (
+                <button className="danger-button" type="button" disabled={busy} onClick={removeArticle}>Delete</button>
+              )}
+            </div>
+          </form>
+        )}
+      </div>
+      <section className="category-editor">
+        <h2>Article categories</h2>
+        <p>Categories are managed here and are only shown publicly when they contain published articles.</p>
+        <form onSubmit={createCategory}>
+          <input name="name" required maxLength={120} placeholder="Category name" />
+          <input name="description" placeholder="Description" />
+          <button className="button secondary">Add category</button>
+        </form>
+        <div className="category-chips">{categories.map((category) => <span key={category.slug}>{category.name}</span>)}</div>
+      </section>
+    </section>
+  );
+}
