@@ -21,14 +21,52 @@ def admin_books(request):
     book=get_object_or_404(Book,pk=request.data.get("id")); allowed={"is_published","is_readable","is_downloadable","rights_review_status"}; changes={key:value for key,value in request.data.items() if key in allowed};
     for key,value in changes.items(): setattr(book,key,value)
     book.save(); audit(request,"update_book",book,changes); return Response(BookListSerializer(book).data)
-@api_view(["GET", "POST"])
-@permission_classes([IsEditorOrAdministrator])
+@api_view(["GET", "POST", "PATCH", "DELETE"])
+@permission_classes([IsAdministrator])
 def admin_categories(request):
+    if request.method == "GET":
+        categories = Category.objects.annotate(book_count=Count("books"))
+        return Response(CategorySerializer(categories, many=True).data)
+
     if request.method == "POST":
-        category = Category.objects.create(name=request.data.get("name", ""), description=request.data.get("description", ""))
+        name = str(request.data.get("name", "")).strip()
+        if not name:
+            return Response({"detail": "name is required."}, status=400)
+        category = Category(
+            name=name,
+            name_en=str(request.data.get("name_en", "")).strip(),
+            name_fa=str(request.data.get("name_fa", "")).strip(),
+            slug=str(request.data.get("slug", "")).strip(),
+            description=str(request.data.get("description", "")),
+            description_en=str(request.data.get("description_en", "")),
+            description_fa=str(request.data.get("description_fa", "")),
+        )
+        try:
+            category.save()
+        except Exception:
+            return Response({"detail": "The category name or slug is already in use."}, status=409)
         audit(request, "create_category", category)
         return Response(CategorySerializer(category).data, status=201)
-    return Response(CategorySerializer(Category.objects.annotate(book_count=Count("books")),many=True).data)
+
+    category = get_object_or_404(Category, pk=request.data.get("id"))
+    if request.method == "DELETE":
+        category.books.clear()
+        audit(request, "delete_category", category)
+        category.delete()
+        return Response(status=204)
+
+    allowed = {"name", "name_en", "name_fa", "slug", "description", "description_en", "description_fa"}
+    changes = {key: value.strip() if isinstance(value, str) else value for key, value in request.data.items() if key in allowed}
+    for key, value in changes.items():
+        setattr(category, key, value)
+    try:
+        category.save()
+    except Exception:
+        return Response({"detail": "The category could not be saved. Check that its name and slug are unique."}, status=400)
+    audit(request, "update_category", category, changes)
+    return Response(CategorySerializer(category).data)
+
+
 @api_view(["GET","PATCH"])
 @permission_classes([IsAdministrator])
 def admin_users(request):
