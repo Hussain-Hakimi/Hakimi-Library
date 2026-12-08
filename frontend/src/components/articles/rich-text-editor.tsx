@@ -12,6 +12,7 @@ const ArticleImage = Image.extend({
     return { ...this.parent?.(), media_id: { default: null, parseHTML: element => element.getAttribute("data-media-id"), renderHTML: attributes => attributes.media_id ? { "data-media-id": attributes.media_id } : {} } };
   },
 });
+// eslint-disable-next-line no-unused-vars -- callback parameters are part of the TypeScript API contract.
 type Props = { content: JSONContent; onChange: Dispatch<SetStateAction<JSONContent>>; onUploadImage: (file: File) => Promise<{ public_id: string; url: string }>; disabled?: boolean };
 
 export function RichTextEditor({ content, onChange, onUploadImage, disabled = false }: Readonly<Props>) {
