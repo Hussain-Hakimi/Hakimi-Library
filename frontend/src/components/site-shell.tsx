@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { labels, type Locale } from "@/i18n/content";
 import { LocaleContext } from "@/i18n/locale-context";
 
@@ -14,70 +15,52 @@ const THEME_CHANGE_EVENT = "bargdanesh-theme-change";
 type Theme = "light" | "dark";
 
 function getStoredLocale(): Locale {
-  const stored = window.localStorage.getItem(LOCALE_KEY);
-  return stored === "en" ? "en" : "fa";
+  return window.localStorage.getItem(LOCALE_KEY) === "en" ? "en" : "fa";
 }
-
-function getServerLocale(): Locale {
-  return "fa";
-}
-
+function getServerLocale(): Locale { return "fa"; }
 function getStoredTheme(): Theme {
   return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
 }
+function getServerTheme(): Theme { return "light"; }
 
-function getServerTheme(): Theme {
-  return "light";
-}
-
-function subscribeToLocale(onChange: () => void) {
-  window.addEventListener(LOCALE_CHANGE_EVENT, onChange);
+function subscribe(eventName: string, onChange: () => void) {
+  window.addEventListener(eventName, onChange);
   window.addEventListener("storage", onChange);
   return () => {
-    window.removeEventListener(LOCALE_CHANGE_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function subscribeToTheme(onChange: () => void) {
-  window.addEventListener(THEME_CHANGE_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
+    window.removeEventListener(eventName, onChange);
     window.removeEventListener("storage", onChange);
   };
 }
 
 export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
+  const pathname = usePathname();
   const locale = useSyncExternalStore(
-    subscribeToLocale,
+    (onChange) => subscribe(LOCALE_CHANGE_EVENT, onChange),
     getStoredLocale,
     getServerLocale,
   );
   const theme = useSyncExternalStore(
-    subscribeToTheme,
+    (onChange) => subscribe(THEME_CHANGE_EVENT, onChange),
     getStoredTheme,
     getServerTheme,
   );
   const [open, setOpen] = useState(false);
   const copy = labels[locale];
-  const direction = locale === "fa" ? "rtl" : "ltr";
+  const fa = locale === "fa";
+  const direction = fa ? "rtl" : "ltr";
 
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = direction;
-  }, [locale, direction]);
-
-  useEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+  }, [locale, direction, theme]);
 
-  const toggleLocale = () => {
-    const next = locale === "fa" ? "en" : "fa";
+  useEffect(() => { setOpen(false); }, [pathname]);
+
+  const toggleLocale = (next: Locale) => {
     window.localStorage.setItem(LOCALE_KEY, next);
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
   };
-
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
     window.localStorage.setItem(THEME_KEY, next);
@@ -85,48 +68,69 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
   };
 
   const links = [
-    ["/", copy.navigation.home],
-    ["/books", copy.navigation.catalog],
-    ["/categories", copy.navigation.categories],
-    ["/articles", locale === "fa" ? "مقالات" : "Articles"],
-    ["/about", copy.navigation.about],
-    ["/contact", copy.navigation.contact],
-  ] as const;
+    { href: "/#library", label: copy.navigation.home === "خانه" ? "کتابخانه" : "Library" },
+    { href: "/books", label: copy.navigation.catalog },
+    { href: "/articles", label: fa ? "مقالات" : "Articles" },
+    { href: "/#categories", label: copy.navigation.categories },
+    { href: "/#about", label: copy.navigation.about },
+  ];
+  const mobileItems = [
+    { href: "/", label: fa ? "خانه" : "Home", icon: "⌂" },
+    { href: "/books", label: fa ? "کتابخانه" : "Library", icon: "▤" },
+    { href: "/categories", label: fa ? "دسته‌ها" : "Categories", icon: "◈" },
+    { href: "/articles", label: fa ? "مقالات" : "Articles", icon: "✦" },
+  ];
 
   return (
-    <LocaleContext.Provider value={locale}><div className="site-shell" dir={direction}>
-      <a className="skip-link" href="#main-content">{locale === "fa" ? "رفتن به محتوای اصلی" : "Skip to main content"}</a>
-      <header className="site-header">
-        <div className="container nav-wrap">
-          <Link className="brand" href="/" onClick={() => setOpen(false)}>
-            <span><strong>{copy.brand}</strong><small>{copy.tagline}</small></span>
-          </Link>
-          <nav className="desktop-nav" aria-label="Primary navigation">
-            {links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
-          </nav>
-          <div className="nav-actions">
-            <button className="language-button" type="button" onClick={toggleLocale}>{copy.languageName}</button>
-            <button className="theme-button" type="button" onClick={toggleTheme} aria-label={theme === "light" ? copy.darkMode : copy.lightMode}>{theme === "light" ? copy.darkMode : copy.lightMode}</button>
-            <Link className="account-link" href="/account">{copy.account}</Link>
-            <button className="menu-button" type="button" aria-label={open ? copy.close : copy.menu} aria-expanded={open} onClick={() => setOpen(!open)}>
-              <span /><span /><span />
-            </button>
+    <LocaleContext.Provider value={locale}>
+      <div className="site-shell" dir={direction}>
+        <a className="skip-link" href="#main-content">{fa ? "رفتن به محتوای اصلی" : "Skip to main content"}</a>
+        <header className="bd-header">
+          <div className="bd-header-inner">
+            <Link className="bd-brand" href="/" aria-label="BargDanesh home">
+              <img src="/branding/bargdanesh_logo_circular_cutout.png" alt="" />
+              <span><strong>{copy.brand}</strong><small>{copy.tagline}</small></span>
+            </Link>
+            <nav className="bd-desktop-nav" aria-label="Primary navigation">
+              {links.map((link) => <Link href={link.href} key={link.href}>{link.label}</Link>)}
+            </nav>
+            <div className="bd-header-actions">
+              <div className="bd-locale-switch" role="group" aria-label={fa ? "زبان" : "Language"}>
+                <button type="button" onClick={() => toggleLocale("fa")} aria-pressed={fa}>FA</button>
+                <button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN</button>
+              </div>
+              <button className="bd-theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "light" ? copy.darkMode : copy.lightMode} aria-pressed={theme === "dark"}>{theme === "light" ? "☾" : "☀"}</button>
+              <Link className="bd-join-link" href="/register">{fa ? "عضویت" : "Join Library"}</Link>
+              <button className="bd-menu-toggle" type="button" aria-label={open ? (fa ? "بستن منو" : "Close menu") : (fa ? "باز کردن منو" : "Open menu")} aria-expanded={open} aria-controls="bd-mobile-drawer" onClick={() => setOpen((value) => !value)}>{open ? "×" : "☰"}</button>
+            </div>
           </div>
-        </div>
-        {open && <nav className="mobile-nav container" aria-label="Mobile navigation">
-          {links.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)}>{label}</Link>)}
-          <Link href="/account" onClick={() => setOpen(false)}>{copy.account}</Link>
-          <button className="theme-button" type="button" onClick={toggleTheme}>{theme === "light" ? copy.darkMode : copy.lightMode}</button>
-        </nav>}
-      </header>
-      <main id="main-content">{children}</main>
-      <footer className="site-footer">
-        <div className="container footer-grid">
-          <div><p className="footer-brand">{copy.brand}</p><p>{copy.footerText}</p></div>
-          <div className="footer-links"><Link href="/about">{copy.navigation.about}</Link><Link href="/contact">{copy.navigation.contact}</Link><Link href="/privacy">{copy.privacy}</Link><Link href="/terms">{copy.terms}</Link></div>
-        </div>
-        <div className="container footer-bottom">{copy.copyright}</div>
-      </footer>
-    </div></LocaleContext.Provider>
+          {open && <div className="bd-drawer-backdrop" onClick={() => setOpen(false)}>
+            <aside id="bd-mobile-drawer" className="bd-drawer" role="dialog" aria-modal="true" aria-label={fa ? "منوی اصلی" : "Main menu"} onClick={(event) => event.stopPropagation()}>
+              <div className="bd-drawer-heading">
+                <div className="bd-brand"><img src="/branding/bargdanesh_logo_circular_cutout.png" alt="" /><span><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><small>{fa ? "BargDanesh" : "برگ دانش"}</small></span></div>
+                <button type="button" className="bd-drawer-close" onClick={() => setOpen(false)} aria-label={fa ? "بستن منو" : "Close menu"}>×</button>
+              </div>
+              <nav className="bd-drawer-nav" aria-label="Mobile navigation">
+                <Link href="/" onClick={() => setOpen(false)}>{fa ? "خانه" : "Home"}</Link>
+                {links.map((link) => <Link href={link.href} key={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}
+                <Link href="/account" onClick={() => setOpen(false)}>{copy.account}</Link>
+              </nav>
+              <div className="bd-drawer-settings">
+                <p>{fa ? "تنظیمات" : "SETTINGS"}</p>
+                <div className="bd-drawer-languages"><button type="button" onClick={() => toggleLocale("fa")} aria-pressed={fa}>FA — فارسی</button><button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN — English</button></div>
+                <button type="button" className="bd-drawer-theme" onClick={toggleTheme}>{theme === "light" ? copy.darkMode : copy.lightMode}</button>
+              </div>
+            </aside>
+          </div>}
+        </header>
+        <div id="main-content">{children}</div>
+        <nav className="bd-bottom-nav" aria-label={fa ? "پیمایش موبایل" : "Mobile bottom navigation"}>
+          {mobileItems.map((item) => <Link href={item.href} key={item.href} aria-current={pathname === item.href ? "page" : undefined}>
+            <span aria-hidden="true">{item.icon}</span><small>{item.label}</small>
+          </Link>)}
+          <button type="button" onClick={() => setOpen(true)} aria-label={fa ? "باز کردن منو" : "Open menu"}><span aria-hidden="true">☰</span><small>{fa ? "منو" : "Menu"}</small></button>
+        </nav>
+      </div>
+    </LocaleContext.Provider>
   );
 }
