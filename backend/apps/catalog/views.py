@@ -44,7 +44,12 @@ def book_detail(request, slug):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
-@cache_page(300)
 def category_list(request):
-    categories = Category.objects.annotate(book_count=Count("books", filter=Q(books__is_published=True, books__rights_review_status=Book.ReviewStatus.APPROVED))).filter(book_count__gt=0)
+    # Include empty categories so admin-created knowledge fields appear immediately.
+    categories = Category.objects.annotate(
+        book_count=Count(
+            "books",
+            filter=Q(books__is_published=True, books__rights_review_status=Book.ReviewStatus.APPROVED),
+        )
+    )
     return Response(CategorySerializer(categories, many=True).data)
