@@ -283,7 +283,7 @@ export default function ArticleManagementPage() {
   }
 
   if (!user) {
-    return <section className="library-page container">Checking article access…</section>;
+    return <section className="library-page container">{t("در حال بررسی دسترسی به مقاله‌ها…", "Checking article access…")}</section>;
   }
 
   const canPublish =
@@ -317,7 +317,7 @@ export default function ArticleManagementPage() {
               disabled={busy}
             >
               <strong>{item.title}</strong>
-              <span>{item.status} · {item.language}</span>
+              <span>{t(item.status === "published" ? "منتشرشده" : item.status === "archived" ? "بایگانی‌شده" : "پیش‌نویس", item.status === "published" ? "Published" : item.status === "archived" ? "Archived" : "Draft")} · {item.language}</span>
             </button>
           )) : <p>{t("هنوز مقاله‌ای وجود ندارد.", "No articles yet.")}</p>}
         </aside>
@@ -339,7 +339,7 @@ export default function ArticleManagementPage() {
               <input
                 value={article.slug}
                 onChange={(event) => setArticle({ ...article, slug: event.target.value })}
-                placeholder=t("از عنوان ساخته می‌شود", "Generated from the title")
+                placeholder={t("از عنوان ساخته می‌شود", "Generated from the title")}
               />
             </label>
             <label>{t("خلاصه", "Excerpt")}
@@ -356,7 +356,7 @@ export default function ArticleManagementPage() {
                   value={article.language}
                   onChange={(event) => setArticle({ ...article, language: event.target.value as "fa" | "en" })}
                 >
-                  <option value="fa">Persian / Dari</option>
+                  <option value="fa">{t("دری / فارسی", "Persian / Dari")}</option>
                   <option value="en">English</option>
                 </select>
               </label>
