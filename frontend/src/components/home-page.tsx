@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useLocale } from "@/i18n/locale-context";
+import { categoryLabel } from "@/i18n/category-label";
 import type { Book, Category } from "@/lib/catalog";
 import type { Article } from "@/lib/articles";
 
@@ -100,7 +101,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
   const fields = useMemo(() => categories.length
     ? categories.map((category) => ({
         slug: category.slug,
-        name: (locale === "en" ? category.name_en : category.name_fa) || category.name,
+        name: categoryLabel(category, locale),
         description: (locale === "en" ? category.description_en : category.description_fa) || category.description,
         count: category.book_count,
         icon: fieldIcon(category.name_en || category.name_fa || category.name),
@@ -180,7 +181,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
             <article className="bd-book-card" key={book.slug}>
               <Link href={`/books/${book.slug}`} className={`bd-book-cover bd-book-tone-${index + 1}`} aria-label={book.title}>
                 {book.cover_image_url ? <Image src={book.cover_image_url} alt="" width={600} height={800} unoptimized /> : <span className="bd-book-cover-placeholder">{book.title.slice(0, 1)}</span>}
-                <span className="bd-book-cover-meta">{(book.categories[0] ? ((fa ? book.categories[0].name_fa : book.categories[0].name_en) || book.categories[0].name) : (fa ? "برگ دانش" : "BargDanesh"))}</span>
+                <span className="bd-book-cover-meta">{(book.categories[0] ? (categoryLabel(book.categories[0], locale)) : (fa ? "برگ دانش" : "BargDanesh"))}</span>
               </Link>
               <div className="bd-book-info"><p className="bd-book-category">{book.language === "fa" ? (fa ? "دری / فارسی" : "Persian / Dari") : book.language === "en" ? "English" : (fa ? "سایر" : "Other")}</p>
                 <h3><Link href={`/books/${book.slug}`}>{book.title}</Link></h3>
@@ -213,7 +214,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
             {articles.slice(0, 3).map((article) => (
               <Link href={`/articles/${article.slug}`} className="bd-article-card" key={article.slug}>
                 <div className="bd-article-cover">{article.cover_image_url ? <Image src={article.cover_image_url} alt="" width={800} height={500} unoptimized /> : <span aria-hidden="true">✦</span>}</div>
-                <p className="bd-article-meta">{(fa ? article.category.name_fa : article.category.name_en) || article.category.name}{article.featured ? (fa ? " · ویژه" : " · Featured") : ""}</p>
+                <p className="bd-article-meta">{categoryLabel(article.category, locale)}{article.featured ? (fa ? " · ویژه" : " · Featured") : ""}</p>
                 <h3>{article.title}</h3>
                 {article.excerpt && <p className="bd-article-excerpt">{article.excerpt}</p>}
                 <span className="bd-text-link">{t.readMore}<span aria-hidden="true">↗</span></span>
