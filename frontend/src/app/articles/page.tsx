@@ -34,7 +34,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
           ))}
         </div>
       ) : <div className="catalog-empty"><h2>{en ? "No articles yet" : "هنوز مقاله‌ای منتشر نشده است"}</h2><p>{en ? "Published articles will appear here." : "مقاله‌های منتشرشده در اینجا نمایش داده می‌شوند."}</p></div>
-      ) : <div className="catalog-empty"><h2>{en ? "Articles are temporarily unavailable" : "مقاله‌ها موقتاً در دسترس نیستند"}</h2><p>{en ? "Please try again shortly." : "لطفاً کمی بعد دوباره تلاش کنید."}</p></div>)}
+      ) : <div className="catalog-empty"><h2>{en ? "Articles are temporarily unavailable" : "مقاله‌ها موقتاً در دسترس نیستند"}</h2><p>{en ? "Please try again shortly." : "لطفاً کمی بعد دوباره تلاش کنید."}</p></div>}
     </section>
   );
 }
