@@ -70,7 +70,7 @@ def admin_categories(request):
 @api_view(["GET","PATCH"])
 @permission_classes([IsAdministrator])
 def admin_users(request):
-    if request.method=="GET": return Response([{"id":u.id,"username":u.username,"email":u.email,"role":u.role,"is_active":u.is_active,"is_suspended":u.is_suspended,"can_publish_articles":u.can_publish_articles} for u in User.objects.all()[:100]])
+    if request.method=="GET": return Response([{"id":u.id,"username":u.username,"email":u.email,"role":User.Role.SUPER_ADMIN if u.is_superuser else u.role,"is_active":u.is_active,"is_suspended":u.is_suspended,"can_publish_articles":u.can_publish_articles} for u in User.objects.all()[:100]])
     user=get_object_or_404(User,pk=request.data.get("id")); allowed={"is_suspended","role","can_publish_articles"}; changes={key:value for key,value in request.data.items() if key in allowed}
     if "is_suspended" in changes and not isinstance(changes["is_suspended"], bool):
         return Response({"detail":"is_suspended must be a boolean."},status=400)
@@ -78,9 +78,11 @@ def admin_users(request):
         return Response({"detail":"can_publish_articles must be a boolean."},status=400)
     if "can_publish_articles" in changes and user.role != User.Role.EDITOR:
         return Response({"detail":"Publishing permission can only be assigned to editors."},status=400)
+    if "role" in changes and user.is_superuser:
+        return Response({"detail":"Django superuser accounts cannot be demoted through this endpoint."},status=400)
     if "role" in changes and changes["role"] not in User.Role.values:
         return Response({"detail":"Invalid user role."},status=400)
-    if "role" in changes and request.user.role!=User.Role.SUPER_ADMIN: return Response({"detail":"Only Super Admin may assign roles."},status=403)
+    if "role" in changes and not (request.user.is_superuser or request.user.role==User.Role.SUPER_ADMIN): return Response({"detail":"Only Super Admin may assign roles."},status=403)
     for key,value in changes.items(): setattr(user,key,value)
     if "role" in changes and user.role != User.Role.EDITOR:
         user.can_publish_articles = False
