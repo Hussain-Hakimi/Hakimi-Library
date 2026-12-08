@@ -454,6 +454,7 @@ export default function ArticleManagementPage() {
           </form>
         )}
       </div>
+      {(user.role === "super_admin" || user.role === "admin") && (
       <section className="category-editor">
         <h2>{t("دسته‌بندی مقاله‌ها", "Article categories")}</h2>
         <p>{t("دسته‌بندی‌ها از اینجا مدیریت می‌شوند و در وب‌سایت عمومی نمایش داده می‌شوند.", "Manage article categories here. They are also available on the public website.")}</p>
@@ -468,6 +469,7 @@ export default function ArticleManagementPage() {
         </form>
         <div className="category-chips">{categories.map((category) => <span key={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</span>)}</div>
       </section>
+      )}
     </section>
   );
 }
