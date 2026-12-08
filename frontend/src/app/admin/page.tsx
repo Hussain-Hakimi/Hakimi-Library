@@ -147,7 +147,8 @@ export default function AdminPage() {
 
   async function saveCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const payload = {
       name: String(form.get("name") || "").trim(),
       name_fa: String(form.get("name_fa") || "").trim(),
@@ -164,7 +165,7 @@ export default function AdminPage() {
         await api("/admin/categories/", { method: "POST", body: JSON.stringify(payload) });
       }
       setEditing(null);
-      event.currentTarget.reset();
+      formElement.reset();
       await loadCategories();
       setNotice(copy.categorySaved);
       setError("");
