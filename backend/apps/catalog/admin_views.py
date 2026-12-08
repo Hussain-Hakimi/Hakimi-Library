@@ -74,6 +74,8 @@ def admin_users(request):
     user=get_object_or_404(User,pk=request.data.get("id")); allowed={"is_suspended","role","can_publish_articles"}; changes={key:value for key,value in request.data.items() if key in allowed}
     if "is_suspended" in changes and not isinstance(changes["is_suspended"], bool):
         return Response({"detail":"is_suspended must be a boolean."},status=400)
+    if user.is_superuser and changes.get("is_suspended") is True:
+        return Response({"detail":"Django superuser accounts cannot be suspended through this endpoint."},status=400)
     if "can_publish_articles" in changes and not isinstance(changes["can_publish_articles"], bool):
         return Response({"detail":"can_publish_articles must be a boolean."},status=400)
     if "can_publish_articles" in changes and user.role != User.Role.EDITOR:
@@ -88,4 +90,4 @@ def admin_users(request):
         user.can_publish_articles = False
     if "is_suspended" in changes:
         user.is_active = not user.is_suspended
-    user.save(); audit(request,"update_user",user,changes); return Response({"id":user.id,"role":user.role,"is_suspended":user.is_suspended,"can_publish_articles":user.can_publish_articles})
+    user.save(); audit(request,"update_user",user,changes); return Response({"id":user.id,"role":User.Role.SUPER_ADMIN if user.is_superuser else user.role,"is_suspended":user.is_suspended,"can_publish_articles":user.can_publish_articles})
