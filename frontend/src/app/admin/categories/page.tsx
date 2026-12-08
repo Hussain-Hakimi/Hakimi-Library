@@ -138,7 +138,7 @@ export default function CategoryManagementPage() {
           <label>{en ? "Internal / default name" : "نام اصلی"}
             <input required maxLength={120} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
           </label>
-          <label>English name
+          <label>{en ? "English name" : "نام انگلیسی"}
             <input required maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} />
           </label>
           <label>Persian name
@@ -150,7 +150,7 @@ export default function CategoryManagementPage() {
           <label>{en ? "Default description" : "توضیح اصلی"}
             <textarea rows={2} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
           </label>
-          <label>English description
+          <label>{en ? "English description" : "توضیح انگلیسی"}
             <textarea rows={2} value={draft.description_en} onChange={(event) => setDraft({ ...draft, description_en: event.target.value })} />
           </label>
           <label>Persian description
