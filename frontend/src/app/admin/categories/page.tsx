@@ -125,7 +125,7 @@ export default function CategoryManagementPage() {
           <h2>{en ? "Existing categories" : "دسته‌بندی‌های موجود"}</h2>
           {categories.length ? categories.map((category) => (
             <div className="admin-category-row" key={category.id ?? category.slug}>
-              <div><strong>{category.name_en || category.name}</strong><small>{category.name_fa || category.name} · {category.slug}</small></div>
+              <div><strong>{(en ? category.name_en : category.name_fa) || category.name}</strong><small>{category.slug}</small></div>
               <div className="admin-category-actions">
                 <button type="button" disabled={busy} onClick={() => edit(category)}>{en ? "Edit" : "ویرایش"}</button>
                 <button type="button" disabled={busy} onClick={() => remove(category)}>{en ? "Delete" : "حذف"}</button>
@@ -141,7 +141,7 @@ export default function CategoryManagementPage() {
           <label>English name
             <input maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} />
           </label>
-          <label>نام فارسی
+          <label>Persian name
             <input maxLength={120} dir="rtl" value={draft.name_fa} onChange={(event) => setDraft({ ...draft, name_fa: event.target.value })} />
           </label>
           <label>{en ? "Slug (optional)" : "شناسه (اختیاری)"}
@@ -153,7 +153,7 @@ export default function CategoryManagementPage() {
           <label>English description
             <textarea rows={2} value={draft.description_en} onChange={(event) => setDraft({ ...draft, description_en: event.target.value })} />
           </label>
-          <label>توضیح فارسی
+          <label>Persian description
             <textarea rows={2} dir="rtl" value={draft.description_fa} onChange={(event) => setDraft({ ...draft, description_fa: event.target.value })} />
           </label>
           <div className="admin-main-actions">
