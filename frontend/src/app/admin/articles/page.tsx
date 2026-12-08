@@ -306,7 +306,7 @@ export default function ArticleManagementPage() {
       </div>
       {message && <p className="form-message" role="status">{message}</p>}
       <div className="article-admin-layout">
-        <aside className="article-admin-list" aria-label=t("مقاله‌ها", "Articles")>
+        <aside className="article-admin-list" aria-label={t("مقاله‌ها", "Articles")}>
           <h2>{t("همهٔ مقاله‌ها", "All articles")}</h2>
           {articles.length ? articles.map((item) => (
             <button
