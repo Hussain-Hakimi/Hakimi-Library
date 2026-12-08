@@ -31,7 +31,7 @@ export class ApiError extends Error {
 }
 
 function isEnglishInterface(): boolean {
-  return typeof document !== "undefined" && document.documentElement.lang === "en";
+  return typeof document !== "undefined" && document.documentElement.lang !== "fa";
 }
 
 async function getCsrfToken(): Promise<string> {
