@@ -1,4 +1,102 @@
 "use client";
-import {useEffect,useState}from"react";import type { FormEvent } from "react";import Link from "next/link";import {useRouter}from"next/navigation";import {api,currentUser}from"@/lib/auth";
-type Stats={books:number;published:number;pending_rights:number;users:number};type Book={title:string;slug:string;language:string};type User={id:number;username:string;email:string;role:string;is_suspended:boolean;can_publish_articles:boolean};
-export default function AdminPage(){const router=useRouter();const[stats,setStats]=useState<Stats|null>(null);const[books,setBooks]=useState<Book[]>([]);const[users,setUsers]=useState<User[]>([]);const[error,setError]=useState("");useEffect(()=>{currentUser().then(u=>{if(!["super_admin","admin","editor","moderator"].includes(u.role))throw Error();return Promise.all([api<Stats>("/admin/dashboard/"),api<Book[]>("/admin/books/"),u.role==="super_admin"||u.role==="admin"?api<User[]>("/admin/users/"):Promise.resolve([])])}).then(([s,b,u])=>{setStats(s);setBooks(b);setUsers(u)}).catch(()=>router.replace("/account"))},[router]);async function suspend(user:User){if(!confirm(`${user.username} را تعلیق می‌کنید؟`))return;try{await api("/admin/users/",{method:"PATCH",body:JSON.stringify({id:user.id,is_suspended:!user.is_suspended})});setUsers(users.map(item=>item.id===user.id?{...item,is_suspended:!item.is_suspended}:item))}catch{setError("عملیات انجام نشد.")}}async function grantPublishing(user:User,allowed:boolean){try{await api("/admin/users/",{method:"PATCH",body:JSON.stringify({id:user.id,can_publish_articles:allowed})});setUsers(users.map(item=>item.id===user.id?{...item,can_publish_articles:allowed}:item))}catch(error){setError(error instanceof Error?error.message:"مجوز انتشار تغییر نکرد.")}}async function category(event:FormEvent<HTMLFormElement>){event.preventDefault();try{await api("/admin/categories/",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(event.currentTarget)))});event.currentTarget.reset()}catch{setError("دسته‌بندی ایجاد نشد.")}}if(!stats)return <section className="library-page container">در حال بررسی دسترسی مدیر…</section>;return <section className="admin-page container"><p className="eyebrow">مدیریت</p><h1>مرکز مدیریت کتابخانه</h1><div className="admin-main-actions"><Link className="button primary" href="/admin/uploads">بارگذاری PDF و بررسی حقوق</Link><Link className="button secondary" href="/admin/articles">مدیریت مقالات</Link></div>{error&&<p className="form-error">{error}</p>}<div className="account-panel"><div><span>کل کتاب‌ها</span><strong>{stats.books}</strong></div><div><span>منتشرشده</span><strong>{stats.published}</strong></div><div><span>در انتظار حقوق</span><strong>{stats.pending_rights}</strong></div><div><span>کاربران</span><strong>{stats.users}</strong></div></div><section className="admin-table"><h2>کتاب‌ها</h2><table><thead><tr><th>عنوان</th><th>زبان</th><th>نشانی</th></tr></thead><tbody>{books.map(book=><tr key={book.slug}><td>{book.title}</td><td>{book.language}</td><td>{book.slug}</td></tr>)}</tbody></table></section><section className="admin-table"><h2>دسته‌بندی تازه</h2><form onSubmit={category}><input name="name" required placeholder="نام دسته‌بندی"/><input name="description" placeholder="توضیح کوتاه"/><button>ایجاد</button></form></section>{users.length>0&&<section className="admin-table"><h2>کاربران</h2><table><thead><tr><th>کاربر</th><th>نقش</th><th>انتشار مقالات</th><th>وضعیت</th></tr></thead><tbody>{users.map(user=><tr key={user.id}><td>{user.username}<small>{user.email}</small></td><td>{user.role}</td><td>{user.role==="editor"?<label className="permission-toggle"><input type="checkbox" checked={user.can_publish_articles} onChange={event=>grantPublishing(user,event.target.checked)}/><span>اجازهٔ انتشار</span></label>:"—"}</td><td><button onClick={()=>suspend(user)}>{user.is_suspended?"فعال‌سازی":"تعلیق"}</button></td></tr>)}</tbody></table></section>}</section>}
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api, currentUser, type User } from "@/lib/auth";
+import { useLocale } from "@/i18n/locale-context";
+
+type Stats = { books: number; published: number; pending_rights: number; users: number };
+type Book = { title: string; slug: string; language: string };
+type AdminUser = { id: number; username: string; email: string; role: string; is_suspended: boolean; can_publish_articles: boolean };
+
+export default function AdminPage() {
+  const locale = useLocale();
+  const en = locale === "en";
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [books, setBooks] = useState<Book[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    currentUser().then(async (current) => {
+      if (!["super_admin", "admin", "editor", "moderator"].includes(current.role)) {
+        throw new Error("Not authorized");
+      }
+      setUser(current);
+      const [summary, bookList, userList] = await Promise.all([
+        api<Stats>("/admin/dashboard/"),
+        api<Book[]>("/admin/books/"),
+        current.role === "super_admin" || current.role === "admin"
+          ? api<AdminUser[]>("/admin/users/")
+          : Promise.resolve([]),
+      ]);
+      setStats(summary);
+      setBooks(bookList);
+      setUsers(userList);
+    }).catch(() => router.replace("/account"));
+  }, [router]);
+
+  async function updateUser(id: number, changes: Partial<AdminUser>) {
+    try {
+      await api("/admin/users/", { method: "PATCH", body: JSON.stringify({ id, ...changes }) });
+      setUsers((current) => current.map((item) => item.id === id ? { ...item, ...changes } : item));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : (en ? "The user could not be updated." : "تغییر کاربر انجام نشد."));
+    }
+  }
+
+  if (!user || !stats) {
+    return <section className="library-page container" aria-live="polite">{en ? "Checking administrator access…" : "در حال بررسی دسترسی مدیر…"}</section>;
+  }
+
+  const roleLabel: Record<string, string> = {
+    super_admin: en ? "Super administrator" : "مدیر ارشد",
+    admin: en ? "Administrator" : "مدیر",
+    editor: en ? "Editor" : "ویراستار",
+    moderator: en ? "Moderator" : "ناظر",
+  };
+
+  return (
+    <section className="admin-page container">
+      <p className="eyebrow">{en ? "Administration" : "مدیریت"}</p>
+      <h1>{en ? "BargDanesh control center" : "مرکز مدیریت برگ دانش"}</h1>
+      <p className="admin-intro">{en ? "Signed in as" : "واردشده با نقش"}: {roleLabel[user.role] ?? user.role}</p>
+      <div className="admin-main-actions">
+        <Link className="button primary" href="/admin/uploads">{en ? "Book uploads & rights review" : "بارگذاری کتاب و بررسی حقوق"}</Link>
+        <Link className="button secondary" href="/admin/articles">{en ? "Manage articles" : "مدیریت مقاله‌ها"}</Link>
+        {(user.role === "super_admin" || user.role === "admin") && <Link className="button secondary" href="/admin/categories">{en ? "Manage categories" : "مدیریت دسته‌بندی‌ها"}</Link>}
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="account-panel">
+        <div><span>{en ? "Total books" : "کل کتاب‌ها"}</span><strong>{stats.books}</strong></div>
+        <div><span>{en ? "Published" : "منتشرشده"}</span><strong>{stats.published}</strong></div>
+        <div><span>{en ? "Rights pending" : "در انتظار بررسی حقوق"}</span><strong>{stats.pending_rights}</strong></div>
+        <div><span>{en ? "Users" : "کاربران"}</span><strong>{stats.users}</strong></div>
+      </div>
+      <section className="admin-table">
+        <h2>{en ? "Books" : "کتاب‌ها"}</h2>
+        <table>
+          <thead><tr><th>{en ? "Title" : "عنوان"}</th><th>{en ? "Language" : "زبان"}</th><th>{en ? "Slug" : "شناسه"}</th></tr></thead>
+          <tbody>{books.map((book) => <tr key={book.slug}><td>{book.title}</td><td>{book.language}</td><td>{book.slug}</td></tr>)}</tbody>
+        </table>
+      </section>
+      {users.length > 0 && (
+        <section className="admin-table">
+          <h2>{en ? "User management" : "مدیریت کاربران"}</h2>
+          <table>
+            <thead><tr><th>{en ? "User" : "کاربر"}</th><th>{en ? "Role" : "نقش"}</th><th>{en ? "Article publishing" : "انتشار مقاله"}</th><th>{en ? "Account status" : "وضعیت حساب"}</th></tr></thead>
+            <tbody>{users.map((item) => <tr key={item.id}>
+              <td>{item.username}<small>{item.email}</small></td>
+              <td>{roleLabel[item.role] ?? item.role}</td>
+              <td>{item.role === "editor" ? <label className="permission-toggle"><input type="checkbox" checked={item.can_publish_articles} onChange={(event) => updateUser(item.id, { can_publish_articles: event.target.checked })} /><span>{en ? "Can publish" : "اجازهٔ انتشار"}</span></label> : "—"}</td>
+              <td><button type="button" onClick={() => updateUser(item.id, { is_suspended: !item.is_suspended })}>{item.is_suspended ? (en ? "Reactivate" : "فعال‌سازی") : (en ? "Suspend" : "تعلیق")}</button></td>
+            </tr>)}</tbody>
+          </table>
+        </section>
+      )}
+    </section>
+  );
+}
