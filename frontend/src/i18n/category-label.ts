@@ -3,6 +3,8 @@ import type { Locale } from "./content";
 type BilingualCategory = {
   name_en?: string | null;
   name_fa?: string | null;
+  description_en?: string | null;
+  description_fa?: string | null;
 };
 
 /**
@@ -15,22 +17,7 @@ export function categoryLabel(category: BilingualCategory, locale: Locale): stri
   return category.name_fa?.trim() || "نیازمند ترجمه";
 }
 
-type BilingualCategoryDescription = {
-  description_en?: string | null;
-  description_fa?: string | null;
-};
-
-export function categoryDescription(category: BilingualCategoryDescription, locale: Locale): string {
-  if (locale === "en") return category.description_en?.trim() || "Description translation needed";
-  return category.description_fa?.trim() || "توضیحات نیازمند ترجمه";
-}
-
-type BilingualCategoryDescription = {
-  description_en?: string | null;
-  description_fa?: string | null;
-};
-
-export function categoryDescription(category: BilingualCategoryDescription, locale: Locale): string {
+export function categoryDescription(category: BilingualCategory, locale: Locale): string {
   if (locale === "en") return category.description_en?.trim() || "Description translation needed";
   return category.description_fa?.trim() || "توضیحات نیازمند ترجمه";
 }
