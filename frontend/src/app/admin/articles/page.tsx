@@ -33,6 +33,7 @@ export default function ArticleManagementPage() {
   const [user, setUser] = useState<User | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
   const [categories, setCategories] = useState<ArticleCategory[]>([]);
+  const [editingCategory, setEditingCategory] = useState<ArticleCategory | null>(null);
   const [article, setArticle] = useState<ArticleDraft | null>(null);
   const [content, setContent] = useState<JSONContent>(EMPTY_CONTENT);
   const [tagNames, setTagNames] = useState("");
@@ -263,23 +264,49 @@ export default function ArticleManagementPage() {
     }
   }
 
-  async function createCategory(event: FormEvent<HTMLFormElement>) {
+  async function saveCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     try {
+      const isEditing = Boolean(editingCategory?.id);
       const category = await api<ArticleCategory & { id: number }>(
         "/admin/article-categories/",
-        { method: "POST", body: JSON.stringify(data) },
+        {
+          method: isEditing ? "PATCH" : "POST",
+          body: JSON.stringify(isEditing ? { ...data, id: editingCategory?.id } : data),
+        },
       );
-      setCategories((current) => [...current, category]);
+      setCategories((current) => isEditing
+        ? current.map((item) => item.id === category.id ? category : item)
+        : [...current, category]);
       setArticle((current) =>
-        current ? { ...current, category } : current,
+        current && current.category.id === category.id
+          ? { ...current, category }
+          : current,
       );
       form.reset();
-      setMessage(t("دسته‌بندی ایجاد شد.", "Category created."));
+      setEditingCategory(null);
+      setMessage(isEditing
+        ? t("دسته‌بندی به‌روزرسانی شد.", "Category updated.")
+        : t("دسته‌بندی ایجاد شد.", "Category created."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("ایجاد دسته‌بندی انجام نشد.", "Could not create category."));
+      setMessage(error instanceof Error ? error.message : t("ذخیرهٔ دسته‌بندی انجام نشد.", "Could not save category."));
+    }
+  }
+
+  async function deleteCategory(category: ArticleCategory) {
+    if (!category.id || !window.confirm(t("این دسته‌بندی حذف شود؟ فقط دسته‌بندی‌های بدون مقاله قابل حذف‌اند.", "Delete this category? Only categories without articles can be deleted."))) return;
+    try {
+      await api("/admin/article-categories/", {
+        method: "DELETE",
+        body: JSON.stringify({ id: category.id }),
+      });
+      setCategories((current) => current.filter((item) => item.id !== category.id));
+      if (editingCategory?.id === category.id) setEditingCategory(null);
+      setMessage(t("دسته‌بندی حذف شد.", "Category deleted."));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("حذف دسته‌بندی انجام نشد.", "Could not delete category."));
     }
   }
 
@@ -459,16 +486,25 @@ export default function ArticleManagementPage() {
       <section className="category-editor">
         <h2>{t("دسته‌بندی مقاله‌ها", "Article categories")}</h2>
         <p>{t("دسته‌بندی‌ها از اینجا مدیریت می‌شوند و در وب‌سایت عمومی نمایش داده می‌شوند.", "Manage article categories here. They are also available on the public website.")}</p>
-        <form onSubmit={createCategory}>
-          <label>{t("نام اصلی", "Default name")}<input name="name" required maxLength={120} placeholder={t("نام دسته‌بندی", "Category name")} /></label>
-          <label>{t("نام انگلیسی", "English name")}<input name="name_en" required maxLength={120} /></label>
-          <label>{t("نام فارسی", "Persian name")}<input name="name_fa" required maxLength={120} dir="rtl" /></label>
-          <label>{t("توضیحات اصلی", "Default description")}<input name="description" /></label>
-          <label>{t("توضیح انگلیسی", "English description")}<input name="description_en" /></label>
-          <label>{t("توضیح فارسی", "Persian description")}<input name="description_fa" dir="rtl" /></label>
-          <button className="button secondary">{t("افزودن دسته‌بندی", "Add category")}</button>
+        <form key={editingCategory?.id ?? "new-category"} onSubmit={saveCategory}>
+          <label>{t("نام اصلی", "Default name")}<input name="name" required maxLength={120} defaultValue={editingCategory?.name ?? ""} placeholder={t("نام دسته‌بندی", "Category name")} /></label>
+          <label>{t("نام انگلیسی", "English name")}<input name="name_en" required maxLength={120} defaultValue={editingCategory?.name_en ?? ""} /></label>
+          <label>{t("نام فارسی", "Persian name")}<input name="name_fa" required maxLength={120} dir="rtl" defaultValue={editingCategory?.name_fa ?? ""} /></label>
+          <label>{t("توضیحات اصلی", "Default description")}<input name="description" defaultValue={editingCategory?.description ?? ""} /></label>
+          <label>{t("توضیح انگلیسی", "English description")}<input name="description_en" defaultValue={editingCategory?.description_en ?? ""} /></label>
+          <label>{t("توضیح فارسی", "Persian description")}<input name="description_fa" dir="rtl" defaultValue={editingCategory?.description_fa ?? ""} /></label>
+          <div className="article-form-actions">
+            <button className="button secondary">{editingCategory ? t("ذخیرهٔ تغییرات", "Save changes") : t("افزودن دسته‌بندی", "Add category")}</button>
+            {editingCategory && <button type="button" className="button secondary" onClick={() => setEditingCategory(null)}>{t("لغو", "Cancel")}</button>}
+          </div>
         </form>
-        <div className="category-chips">{categories.map((category) => <span key={category.slug}>{categoryLabel(category, en ? "en" : "fa")}</span>)}</div>
+        <div className="category-chips">{categories.map((category) => (
+          <span key={category.slug}>
+            {categoryLabel(category, en ? "en" : "fa")}
+            <button type="button" onClick={() => setEditingCategory(category)}>{t("ویرایش", "Edit")}</button>
+            <button type="button" onClick={() => void deleteCategory(category)}>{t("حذف", "Delete")}</button>
+          </span>
+        ))}</div>
       </section>
       )}
     </section>
