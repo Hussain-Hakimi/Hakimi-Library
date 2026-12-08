@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useLocale } from "@/i18n/locale-context";
-import { categoryLabel } from "@/i18n/category-label";
+import { categoryDescription, categoryLabel } from "@/i18n/category-label";
 import type { Book, Category } from "@/lib/catalog";
 import type { Article } from "@/lib/articles";
 
@@ -102,7 +102,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
     ? categories.map((category) => ({
         slug: category.slug,
         name: categoryLabel(category, locale),
-        description: (locale === "en" ? category.description_en : category.description_fa) || category.description,
+        description: categoryDescription(category, locale),
         count: category.book_count,
         icon: fieldIcon(category.name_en || category.name_fa || category.name),
       }))
