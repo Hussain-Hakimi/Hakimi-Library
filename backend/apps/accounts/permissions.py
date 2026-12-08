@@ -6,7 +6,14 @@ class HasLibraryRole(BasePermission):
     allowed_roles: set[str] = set()
 
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_active and not request.user.is_suspended and request.user.role in self.allowed_roles)
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and user.is_active
+            and not user.is_suspended
+            and (user.is_superuser or user.role in self.allowed_roles)
+        )
 
 
 class IsAdministrator(HasLibraryRole):
@@ -31,6 +38,9 @@ class CanPublishArticles(HasLibraryRole):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        if request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}:
+        if request.user.is_superuser or request.user.role in {
+            User.Role.SUPER_ADMIN,
+            User.Role.ADMIN,
+        }:
             return True
         return bool(request.user.can_publish_articles)
