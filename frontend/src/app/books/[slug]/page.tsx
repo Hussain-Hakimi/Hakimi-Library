@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
+import { categoryLabel } from "@/i18n/category-label";
 import { getBook } from "@/lib/catalog";
 import Link from "next/link";
 import { FavoriteButton } from "@/components/library-actions";
@@ -10,7 +11,7 @@ export default async function BookDetailPage({ params }: Readonly<{ params: Prom
   const book = await getBook((await params).slug);
   if (!book) notFound();
   const en = (await cookies()).get("hakimi-library-locale")?.value === "en";
-  const categoryName = (category: { name: string; name_en?: string; name_fa?: string }) => (en ? category.name_en : category.name_fa) || category.name;
+  const categoryName = (category: { name: string; name_en?: string; name_fa?: string }) => categoryLabel(category, en ? "en" : "fa");
   return <>
     <article className="book-detail container">
       <div className="detail-cover">{book.cover_image_url ? <img src={book.cover_image_url} alt="" /> : (en ? "Book" : "کتاب")}</div>
