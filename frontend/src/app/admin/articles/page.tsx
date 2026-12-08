@@ -10,6 +10,7 @@ import { RichTextEditor } from "@/components/articles/rich-text-editor";
 import { api, currentUser } from "@/lib/auth";
 import type { User } from "@/lib/auth";
 import { useLocale } from "@/i18n/locale-context";
+import { categoryLabel } from "@/i18n/category-label";
 import type { Article, ArticleCategory, PaginatedArticles } from "@/lib/articles";
 
 type ArticleDraft = Article & { cover_media_id?: string | null };
@@ -370,7 +371,7 @@ export default function ArticleManagementPage() {
                   })}
                 >
                   <option value="">{t("انتخاب دسته‌بندی", "Select category")}</option>
-                  {categories.map((category) => <option key={category.slug} value={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</option>)}
+                  {categories.map((category) => <option key={category.slug} value={category.slug}>{categoryLabel(category, en ? "en" : "fa")}</option>)}
                 </select>
               </label>
             </div>
@@ -467,7 +468,7 @@ export default function ArticleManagementPage() {
           <label>{t("توضیح فارسی", "Persian description")}<input name="description_fa" dir="rtl" /></label>
           <button className="button secondary">{t("افزودن دسته‌بندی", "Add category")}</button>
         </form>
-        <div className="category-chips">{categories.map((category) => <span key={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</span>)}</div>
+        <div className="category-chips">{categories.map((category) => <span key={category.slug}>{categoryLabel(category, en ? "en" : "fa")}</span>)}</div>
       </section>
       )}
     </section>
