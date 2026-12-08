@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { SiteShell } from "@/components/site-shell";
 import "./globals.css";
@@ -20,10 +21,12 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const localeCookie = (await cookies()).get("hakimi-library-locale")?.value;
+  const locale = localeCookie === "en" ? "en" : "fa";
   return (
-    <html lang="fa" dir="rtl">
-      <body><SiteShell>{children}</SiteShell></body>
+    <html lang={locale} dir={locale === "fa" ? "rtl" : "ltr"}>
+      <body><SiteShell initialLocale={locale}>{children}</SiteShell></body>
     </html>
   );
 }

@@ -9,6 +9,8 @@ import { ArticleContent } from "@/components/articles/article-content";
 import { RichTextEditor } from "@/components/articles/rich-text-editor";
 import { api, currentUser } from "@/lib/auth";
 import type { User } from "@/lib/auth";
+import { useLocale } from "@/i18n/locale-context";
+import { categoryLabel } from "@/i18n/category-label";
 import type { Article, ArticleCategory, PaginatedArticles } from "@/lib/articles";
 
 type ArticleDraft = Article & { cover_media_id?: string | null };
@@ -26,9 +28,12 @@ const EMPTY_CONTENT: JSONContent = {
 
 export default function ArticleManagementPage() {
   const router = useRouter();
+  const en = useLocale() === "en";
+  const t = (fa: string, english: string) => en ? english : fa;
   const [user, setUser] = useState<User | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
   const [categories, setCategories] = useState<ArticleCategory[]>([]);
+  const [editingCategory, setEditingCategory] = useState<ArticleCategory | null>(null);
   const [article, setArticle] = useState<ArticleDraft | null>(null);
   const [content, setContent] = useState<JSONContent>(EMPTY_CONTENT);
   const [tagNames, setTagNames] = useState("");
@@ -93,7 +98,7 @@ export default function ArticleManagementPage() {
       setPreview(false);
       setMessage("");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not load article.");
+      setMessage(error instanceof Error ? error.message : t("بارگذاری مقاله انجام نشد.", "Could not load article."));
     } finally {
       setBusy(false);
     }
@@ -103,7 +108,7 @@ export default function ArticleManagementPage() {
     event?.preventDefault();
     if (!article) return null;
     if (!article.title.trim() || !article.category?.slug) {
-      setMessage("Enter a title and select a category before saving.");
+      setMessage(t("پیش از ذخیره، عنوان و دسته‌بندی را انتخاب کنید.", "Enter a title and select a category before saving."));
       return null;
     }
     setBusy(true);
@@ -133,10 +138,10 @@ export default function ArticleManagementPage() {
           });
       setArticle(saved);
       await loadArticles();
-      setMessage("Draft saved.");
+      setMessage(t("پیش‌نویس ذخیره شد.", "Draft saved."));
       return saved;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not save draft.");
+      setMessage(error instanceof Error ? error.message : t("ذخیرهٔ پیش‌نویس انجام نشد.", "Could not save draft."));
       return null;
     } finally {
       setBusy(false);
@@ -144,15 +149,15 @@ export default function ArticleManagementPage() {
   }
 
   async function uploadMedia(file: File, purpose: "cover" | "inline") {
-    if (!article) throw new Error("Create or save the draft before adding images.");
+    if (!article) throw new Error(t("پیش از افزودن تصویر، پیش‌نویس را ایجاد یا ذخیره کنید.", "Create or save the draft before adding images."));
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      throw new Error("Choose a JPEG, PNG, or WebP image.");
+      throw new Error(t("یک تصویر JPEG، PNG یا WebP انتخاب کنید.", "Choose a JPEG, PNG, or WebP image."));
     }
     if (file.size < 1 || file.size > 10 * 1024 * 1024) {
-      throw new Error("Images must be 10 MB or smaller.");
+      throw new Error(t("حجم تصویر باید حداکثر ۱۰ مگابایت باشد.", "Images must be 10 MB or smaller."));
     }
     const saved = article.id ? article : await saveDraft();
-    if (!saved?.id) throw new Error("Save the article draft before uploading images.");
+    if (!saved?.id) throw new Error(t("پیش از بارگذاری تصویر، پیش‌نویس مقاله را ذخیره کنید.", "Save the article draft before uploading images."));
     const ticket = await api<UploadTicket>("/admin/articles/media/upload/", {
       method: "POST",
       body: JSON.stringify({
@@ -168,7 +173,7 @@ export default function ArticleManagementPage() {
       headers: { "Content-Type": file.type },
       body: file,
     });
-    if (!uploaded.ok) throw new Error("The image could not be uploaded to private storage.");
+    if (!uploaded.ok) throw new Error(t("بارگذاری تصویر در فضای خصوصی انجام نشد.", "The image could not be uploaded to private storage."));
     const verified = await api<VerifiedMedia>(
       `/admin/articles/media/${ticket.public_id}/verify/`,
       { method: "POST" },
@@ -179,10 +184,10 @@ export default function ArticleManagementPage() {
   async function uploadInlineImage(file: File) {
     try {
       const media = await uploadMedia(file, "inline");
-      setMessage("Image uploaded and verified.");
+      setMessage(t("تصویر بارگذاری و تأیید شد.", "Image uploaded and verified."));
       return { public_id: media.public_id, url: media.url };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Image upload failed.";
+      const message = error instanceof Error ? error.message : t("بارگذاری تصویر ناموفق بود.", "Image upload failed.");
       setMessage(message);
       throw error;
     }
@@ -201,9 +206,9 @@ export default function ArticleManagementPage() {
             }
           : current,
       );
-      setMessage("Cover uploaded and verified. Save the draft to attach it.");
+      setMessage(t("تصویر جلد بارگذاری و تأیید شد. برای پیوست کردن آن پیش‌نویس را ذخیره کنید.", "Cover uploaded and verified. Save the draft to attach it."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Cover upload failed.");
+      setMessage(error instanceof Error ? error.message : t("بارگذاری جلد ناموفق بود.", "Cover upload failed."));
     }
   }
 
@@ -218,9 +223,9 @@ export default function ArticleManagementPage() {
       );
       setArticle(published);
       await loadArticles();
-      setMessage("Article published.");
+      setMessage(t("مقاله منتشر شد.", "Article published."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not publish article.");
+      setMessage(error instanceof Error ? error.message : t("انتشار مقاله انجام نشد.", "Could not publish article."));
     } finally {
       setBusy(false);
     }
@@ -236,51 +241,77 @@ export default function ArticleManagementPage() {
       );
       setArticle(updated);
       await loadArticles();
-      setMessage("Article unpublished.");
+      setMessage(t("مقاله از حالت انتشار خارج شد.", "Article unpublished."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not unpublish article.");
+      setMessage(error instanceof Error ? error.message : t("لغو انتشار مقاله انجام نشد.", "Could not unpublish article."));
     } finally {
       setBusy(false);
     }
   }
 
   async function removeArticle() {
-    if (!article?.id || !window.confirm("Delete this article permanently?")) return;
+    if (!article?.id || !window.confirm(t("این مقاله برای همیشه حذف شود؟", "Delete this article permanently?"))) return;
     setBusy(true);
     try {
       await api(`/admin/articles/${article.id}/`, { method: "DELETE" });
       setArticle(null);
       await loadArticles();
-      setMessage("Article deleted.");
+      setMessage(t("مقاله حذف شد.", "Article deleted."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not delete article.");
+      setMessage(error instanceof Error ? error.message : t("حذف مقاله انجام نشد.", "Could not delete article."));
     } finally {
       setBusy(false);
     }
   }
 
-  async function createCategory(event: FormEvent<HTMLFormElement>) {
+  async function saveCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     try {
+      const isEditing = Boolean(editingCategory?.id);
       const category = await api<ArticleCategory & { id: number }>(
         "/admin/article-categories/",
-        { method: "POST", body: JSON.stringify(data) },
+        {
+          method: isEditing ? "PATCH" : "POST",
+          body: JSON.stringify(isEditing ? { ...data, id: editingCategory?.id } : data),
+        },
       );
-      setCategories((current) => [...current, category]);
+      setCategories((current) => isEditing
+        ? current.map((item) => item.id === category.id ? category : item)
+        : [...current, category]);
       setArticle((current) =>
-        current ? { ...current, category } : current,
+        current && current.category.id === category.id
+          ? { ...current, category }
+          : current,
       );
       form.reset();
-      setMessage("Category created.");
+      setEditingCategory(null);
+      setMessage(isEditing
+        ? t("دسته‌بندی به‌روزرسانی شد.", "Category updated.")
+        : t("دسته‌بندی ایجاد شد.", "Category created."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not create category.");
+      setMessage(error instanceof Error ? error.message : t("ذخیرهٔ دسته‌بندی انجام نشد.", "Could not save category."));
+    }
+  }
+
+  async function deleteCategory(category: ArticleCategory) {
+    if (!category.id || !window.confirm(t("این دسته‌بندی حذف شود؟ فقط دسته‌بندی‌های بدون مقاله قابل حذف‌اند.", "Delete this category? Only categories without articles can be deleted."))) return;
+    try {
+      await api("/admin/article-categories/", {
+        method: "DELETE",
+        body: JSON.stringify({ id: category.id }),
+      });
+      setCategories((current) => current.filter((item) => item.id !== category.id));
+      if (editingCategory?.id === category.id) setEditingCategory(null);
+      setMessage(t("دسته‌بندی حذف شد.", "Category deleted."));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("حذف دسته‌بندی انجام نشد.", "Could not delete category."));
     }
   }
 
   if (!user) {
-    return <section className="library-page container">Checking article access…</section>;
+    return <section className="library-page container">{t("در حال بررسی دسترسی به مقاله‌ها…", "Checking article access…")}</section>;
   }
 
   const canPublish =
@@ -290,21 +321,21 @@ export default function ArticleManagementPage() {
 
   return (
     <section className="admin-page article-admin container">
-      <p className="eyebrow">Publishing</p>
-      <h1>Article management</h1>
+      <p className="eyebrow">{t("انتشار", "Publishing")}</p>
+      <h1>{t("مدیریت مقاله‌ها", "Article management")}</h1>
       <p className="admin-intro">
-        Save drafts, preview content, then publish when it is ready.
+        {t("پیش‌نویس‌ها را ذخیره کنید، محتوا را پیش‌نمایش کنید و پس از آماده‌شدن منتشر کنید.", "Save drafts, preview content, then publish when it is ready.")}
       </p>
       <div className="article-admin-actions">
-        <Link className="button secondary" href="/admin">Admin dashboard</Link>
+        <Link className="button secondary" href="/admin">{t("داشبورد مدیریت", "Admin dashboard")}</Link>
         <button className="button primary" type="button" onClick={startNewArticle}>
-          New article
+          {t("مقالهٔ تازه", "New article")}
         </button>
       </div>
       {message && <p className="form-message" role="status">{message}</p>}
       <div className="article-admin-layout">
-        <aside className="article-admin-list" aria-label="Articles">
-          <h2>All articles</h2>
+        <aside className="article-admin-list" aria-label={t("مقاله‌ها", "Articles")}>
+          <h2>{t("همهٔ مقاله‌ها", "All articles")}</h2>
           {articles.length ? articles.map((item) => (
             <button
               type="button"
@@ -314,17 +345,17 @@ export default function ArticleManagementPage() {
               disabled={busy}
             >
               <strong>{item.title}</strong>
-              <span>{item.status} · {item.language}</span>
+              <span>{t(item.status === "published" ? "منتشرشده" : item.status === "archived" ? "بایگانی‌شده" : "پیش‌نویس", item.status === "published" ? "Published" : item.status === "archived" ? "Archived" : "Draft")} · {item.language === "fa" ? t("دری / فارسی", "Persian / Dari") : t("انگلیسی", "English")}</span>
             </button>
-          )) : <p>No articles yet.</p>}
+          )) : <p>{t("هنوز مقاله‌ای وجود ندارد.", "No articles yet.")}</p>}
         </aside>
         {article && (
           <form className="article-editor-form" onSubmit={saveDraft}>
             <div className="article-editor-heading">
-              <h2>{article.id ? "Edit article" : "Create article"}</h2>
-              <span className={`status-pill status-${article.status}`}>{article.status}</span>
+              <h2>{article.id ? t("ویرایش مقاله", "Edit article") : t("ایجاد مقاله", "Create article")}</h2>
+              <span className={`status-pill status-${article.status}`}>{t(article.status === "published" ? "منتشرشده" : article.status === "archived" ? "بایگانی‌شده" : "پیش‌نویس", article.status === "published" ? "Published" : article.status === "archived" ? "Archived" : "Draft")}</span>
             </div>
-            <label>Title
+            <label>{t("عنوان", "Title")}
               <input
                 required
                 maxLength={500}
@@ -332,14 +363,14 @@ export default function ArticleManagementPage() {
                 onChange={(event) => setArticle({ ...article, title: event.target.value })}
               />
             </label>
-            <label>Slug
+            <label>{t("شناسه", "Slug")}
               <input
                 value={article.slug}
                 onChange={(event) => setArticle({ ...article, slug: event.target.value })}
-                placeholder="Generated from the title"
+                placeholder={t("از عنوان ساخته می‌شود", "Generated from the title")}
               />
             </label>
-            <label>Excerpt
+            <label>{t("خلاصه", "Excerpt")}
               <textarea
                 maxLength={1000}
                 rows={3}
@@ -348,16 +379,16 @@ export default function ArticleManagementPage() {
               />
             </label>
             <div className="editor-form-grid">
-              <label>Language
+              <label>{t("زبان", "Language")}
                 <select
                   value={article.language}
                   onChange={(event) => setArticle({ ...article, language: event.target.value as "fa" | "en" })}
                 >
-                  <option value="fa">Persian / Dari</option>
-                  <option value="en">English</option>
+                  <option value="fa">{t("دری / فارسی", "Persian / Dari")}</option>
+                  <option value="en">{t("انگلیسی", "English")}</option>
                 </select>
               </label>
-              <label>Category
+              <label>{t("دسته‌بندی", "Category")}
                 <select
                   value={article.category.slug}
                   required
@@ -366,12 +397,12 @@ export default function ArticleManagementPage() {
                     category: categories.find((category) => category.slug === event.target.value) ?? article.category,
                   })}
                 >
-                  <option value="">Select category</option>
-                  {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
+                  <option value="">{t("انتخاب دسته‌بندی", "Select category")}</option>
+                  {categories.map((category) => <option key={category.slug} value={category.slug}>{categoryLabel(category, en ? "en" : "fa")}</option>)}
                 </select>
               </label>
             </div>
-            <label>Tags, separated by commas
+            <label>{t("برچسب‌ها، جداشده با ویرگول", "Tags, separated by commas")}
               <input value={tagNames} onChange={(event) => setTagNames(event.target.value)} />
             </label>
             <label className="article-check">
@@ -380,9 +411,9 @@ export default function ArticleManagementPage() {
                 checked={article.featured}
                 onChange={(event) => setArticle({ ...article, featured: event.target.checked })}
               />
-              Featured article
+              {t("مقالهٔ ویژه", "Featured article")}
             </label>
-            <label>Cover image
+            <label>{t("تصویر جلد", "Cover image")}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -394,13 +425,13 @@ export default function ArticleManagementPage() {
             </label>
             {article.cover_image_url && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="article-cover-preview" src={article.cover_image_url} alt="Current cover" />
+              <img className="article-cover-preview" src={article.cover_image_url} alt={t("تصویر جلد فعلی", "Current cover")} />
             )}
             <section className="editor-section">
               <div className="editor-section-title">
-                <h3>Article content</h3>
+                <h3>{t("محتوای مقاله", "Article content")}</h3>
                 <button type="button" onClick={() => setPreview(!preview)}>
-                  {preview ? "Continue editing" : "Preview"}
+                  {preview ? t("ادامهٔ ویرایش", "Continue editing") : t("پیش‌نمایش", "Preview")}
                 </button>
               </div>
               {preview ? (
@@ -418,15 +449,15 @@ export default function ArticleManagementPage() {
               )}
             </section>
             <section className="editor-section">
-              <h3>Search and sharing</h3>
-              <label>SEO title
+              <h3>{t("جست‌وجو و اشتراک‌گذاری", "Search and sharing")}</h3>
+              <label>{t("عنوان سئو", "SEO title")}
                 <input
                   maxLength={160}
                   value={article.seo_title ?? ""}
                   onChange={(event) => setArticle({ ...article, seo_title: event.target.value })}
                 />
               </label>
-              <label>SEO description
+              <label>{t("توضیحات سئو", "SEO description")}
                 <textarea
                   maxLength={320}
                   rows={2}
@@ -436,31 +467,46 @@ export default function ArticleManagementPage() {
               </label>
             </section>
             <div className="article-form-actions">
-              <button className="button secondary" type="submit" disabled={busy}>Save draft</button>
+              <button className="button secondary" type="submit" disabled={busy}>{t("ذخیرهٔ پیش‌نویس", "Save draft")}</button>
               {canPublish && (
                 article.status === "published" ? (
-                  <button className="button secondary" type="button" disabled={busy} onClick={unpublishArticle}>Unpublish</button>
+                  <button className="button secondary" type="button" disabled={busy} onClick={unpublishArticle}>{t("لغو انتشار", "Unpublish")}</button>
                 ) : (
-                  <button className="button primary" type="button" disabled={busy} onClick={publishArticle}>Publish</button>
+                  <button className="button primary" type="button" disabled={busy} onClick={publishArticle}>{t("انتشار", "Publish")}</button>
                 )
               )}
               {article.id > 0 && (
-                <button className="danger-button" type="button" disabled={busy} onClick={removeArticle}>Delete</button>
+                <button className="danger-button" type="button" disabled={busy} onClick={removeArticle}>{t("حذف", "Delete")}</button>
               )}
             </div>
           </form>
         )}
       </div>
+      {(user.role === "super_admin" || user.role === "admin") && (
       <section className="category-editor">
-        <h2>Article categories</h2>
-        <p>Categories are managed here and are only shown publicly when they contain published articles.</p>
-        <form onSubmit={createCategory}>
-          <input name="name" required maxLength={120} placeholder="Category name" />
-          <input name="description" placeholder="Description" />
-          <button className="button secondary">Add category</button>
+        <h2>{t("دسته‌بندی مقاله‌ها", "Article categories")}</h2>
+        <p>{t("دسته‌بندی‌ها از اینجا مدیریت می‌شوند و در وب‌سایت عمومی نمایش داده می‌شوند.", "Manage article categories here. They are also available on the public website.")}</p>
+        <form key={editingCategory?.id ?? "new-category"} onSubmit={saveCategory}>
+          <label>{t("نام اصلی", "Default name")}<input name="name" required maxLength={120} defaultValue={editingCategory?.name ?? ""} placeholder={t("نام دسته‌بندی", "Category name")} /></label>
+          <label>{t("نام انگلیسی", "English name")}<input name="name_en" required maxLength={120} defaultValue={editingCategory?.name_en ?? ""} /></label>
+          <label>{t("نام فارسی", "Persian name")}<input name="name_fa" required maxLength={120} dir="rtl" defaultValue={editingCategory?.name_fa ?? ""} /></label>
+          <label>{t("توضیحات اصلی", "Default description")}<input name="description" defaultValue={editingCategory?.description ?? ""} /></label>
+          <label>{t("توضیح انگلیسی", "English description")}<input name="description_en" defaultValue={editingCategory?.description_en ?? ""} /></label>
+          <label>{t("توضیح فارسی", "Persian description")}<input name="description_fa" dir="rtl" defaultValue={editingCategory?.description_fa ?? ""} /></label>
+          <div className="article-form-actions">
+            <button className="button secondary">{editingCategory ? t("ذخیرهٔ تغییرات", "Save changes") : t("افزودن دسته‌بندی", "Add category")}</button>
+            {editingCategory && <button type="button" className="button secondary" onClick={() => setEditingCategory(null)}>{t("لغو", "Cancel")}</button>}
+          </div>
         </form>
-        <div className="category-chips">{categories.map((category) => <span key={category.slug}>{category.name}</span>)}</div>
+        <div className="category-chips">{categories.map((category) => (
+          <span key={category.slug}>
+            {categoryLabel(category, en ? "en" : "fa")}
+            <button type="button" onClick={() => setEditingCategory(category)}>{t("ویرایش", "Edit")}</button>
+            <button type="button" onClick={() => void deleteCategory(category)}>{t("حذف", "Delete")}</button>
+          </span>
+        ))}</div>
       </section>
+      )}
     </section>
   );
 }

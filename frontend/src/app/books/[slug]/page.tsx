@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { categoryLabel } from "@/i18n/category-label";
 import { getBook } from "@/lib/catalog";
 import Link from "next/link";
 import { FavoriteButton } from "@/components/library-actions";
@@ -8,5 +10,26 @@ export const dynamic = "force-dynamic";
 export default async function BookDetailPage({ params }: Readonly<{ params: Promise<{ slug: string }> }>) {
   const book = await getBook((await params).slug);
   if (!book) notFound();
-  return <><article className="book-detail container"><div className="detail-cover">{book.cover_image_url ? <img src={book.cover_image_url} alt="" /> : "کتاب"}</div><div><p className="eyebrow">{book.categories.map(category => category.name).join(" · ")}</p><h1>{book.title}</h1><p className="detail-author">{book.authors.map(author => author.name).join("، ")}</p><p className="detail-description">{book.description || "توضیحات این کتاب به‌زودی افزوده می‌شود."}</p><dl><div><dt>زبان</dt><dd>{book.language === "fa" ? "دری / فارسی" : book.language === "en" ? "English" : "Other"}</dd></div>{book.publication_year && <div><dt>سال انتشار</dt><dd>{book.publication_year}</dd></div>}{book.publisher && <div><dt>ناشر</dt><dd>{book.publisher}</dd></div>}{book.license_name && <div><dt>مجوز</dt><dd>{book.license_name}</dd></div>}</dl>{book.is_readable ? <Link className="button primary" href={`/read/${book.slug}`}>خواندن کتاب</Link> : <p className="access-note">این اثر در حال حاضر تنها برای مشاهدهٔ اطلاعات کتابخانه‌ای در دسترس است.</p>}<FavoriteButton slug={book.slug} /></div></article><div className="container"><Reviews slug={book.slug}/></div></>;
+  const en = (await cookies()).get("hakimi-library-locale")?.value === "en";
+  const categoryName = (category: { name: string; name_en?: string; name_fa?: string }) => categoryLabel(category, en ? "en" : "fa");
+  return <>
+    <article className="book-detail container">
+      <div className="detail-cover">{book.cover_image_url ? <img src={book.cover_image_url} alt="" /> : (en ? "Book" : "کتاب")}</div>
+      <div>
+        <p className="eyebrow">{book.categories.map(categoryName).join(" · ")}</p>
+        <h1>{book.title}</h1>
+        <p className="detail-author">{book.authors.map(author => author.name).join(en ? ", " : "، ")}</p>
+        <p className="detail-description">{book.description || (en ? "A description for this book will be added soon." : "توضیحات این کتاب به‌زودی افزوده می‌شود.")}</p>
+        <dl>
+          <div><dt>{en ? "Language" : "زبان"}</dt><dd>{book.language === "fa" ? (en ? "Persian / Dari" : "دری / فارسی") : book.language === "en" ? "English" : (en ? "Other" : "سایر")}</dd></div>
+          {book.publication_year && <div><dt>{en ? "Publication year" : "سال انتشار"}</dt><dd>{book.publication_year}</dd></div>}
+          {book.publisher && <div><dt>{en ? "Publisher" : "ناشر"}</dt><dd>{book.publisher}</dd></div>}
+          {book.license_name && <div><dt>{en ? "License" : "مجوز"}</dt><dd>{book.license_name}</dd></div>}
+        </dl>
+        {book.is_readable ? <Link className="button primary" href={`/read/${book.slug}`}>{en ? "Read book" : "خواندن کتاب"}</Link> : <p className="access-note">{en ? "This work is currently available for catalog information only." : "این اثر در حال حاضر تنها برای مشاهدهٔ اطلاعات کتابخانه‌ای در دسترس است."}</p>}
+        <FavoriteButton slug={book.slug} />
+      </div>
+    </article>
+    <div className="container"><Reviews slug={book.slug} /></div>
+  </>;
 }

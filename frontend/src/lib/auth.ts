@@ -20,14 +20,15 @@ type ApiErrorResponse = {
 export class ApiError extends Error {
   readonly status: number;
 
-  constructor(
-    message: string,
-    status: number,
-  ) {
+  constructor(message: string, status: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
   }
+}
+
+function isEnglishInterface(): boolean {
+  return typeof document !== "undefined" && document.documentElement.lang === "en";
 }
 
 async function getCsrfToken(): Promise<string> {
@@ -38,12 +39,16 @@ async function getCsrfToken(): Promise<string> {
   });
 
   if (!response.ok) {
-    throw new Error("دریافت مجوز امنیتی درخواست ناموفق بود. دوباره تلاش کنید.");
+    throw new Error(isEnglishInterface()
+      ? "Could not obtain a security token. Please try again."
+      : "دریافت مجوز امنیتی درخواست ناموفق بود. دوباره تلاش کنید.");
   }
 
   const data = (await response.json()) as CsrfResponse;
   if (!data.csrfToken) {
-    throw new Error("سرور توکن امنیتی معتبر ارسال نکرد.");
+    throw new Error(isEnglishInterface()
+      ? "The server did not return a valid security token."
+      : "سرور توکن امنیتی معتبر ارسال نکرد.");
   }
 
   return data.csrfToken;
@@ -90,7 +95,9 @@ export async function api<T>(
     throw new ApiError(
       body?.detail ||
         body?.non_field_errors?.[0] ||
-        "درخواست انجام نشد. دوباره تلاش کنید.",
+        (isEnglishInterface()
+          ? "The request failed. Please try again."
+          : "درخواست انجام نشد. دوباره تلاش کنید."),
       response.status,
     );
   }

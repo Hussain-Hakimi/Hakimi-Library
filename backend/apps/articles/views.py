@@ -210,7 +210,6 @@ def article_detail(request, slug):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
-@cache_page(300)
 def article_category_list(request):
     categories = (
         ArticleCategory.objects.annotate(
@@ -219,43 +218,66 @@ def article_category_list(request):
                 filter=Q(articles__status=Article.Status.PUBLISHED),
             )
         )
-        .filter(article_count__gt=0)
     )
     return Response(ArticleCategorySerializer(categories, many=True).data)
 
 
-@api_view(["GET", "POST"])
+@api_view(["GET", "POST", "PATCH", "DELETE"])
 @permission_classes([IsEditorOrAdministrator])
 def admin_article_category_list(request):
+    if request.method != "GET" and not (
+        request.user.is_superuser or request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}
+    ):
+        return Response({"detail": "Only administrators can manage article categories."}, status=403)
+
     if request.method == "GET":
-        return Response(
-            ArticleCategorySerializer(
-                ArticleCategory.objects.annotate(
-                    article_count=Count(
-                        "articles",
-                        filter=Q(articles__status=Article.Status.PUBLISHED),
-                    )
-                ),
-                many=True,
-            ).data
+        categories = ArticleCategory.objects.annotate(
+            article_count=Count("articles", filter=Q(articles__status=Article.Status.PUBLISHED))
         )
-    name = str(request.data.get("name", "")).strip()
-    if not name:
-        return Response({"detail": "name is required."}, status=400)
-    category, created = ArticleCategory.objects.get_or_create(
-        name=name,
-        defaults={
-            "slug": str(request.data.get("slug", "")).strip()
-            or slugify(name, allow_unicode=True),
-            "description": str(request.data.get("description", "")),
-        },
-    )
-    if not created:
-        return Response({"detail": "A category with this name already exists."}, status=409)
-    return Response(
-        ArticleCategorySerializer(category).data,
-        status=201,
-    )
+        return Response(ArticleCategorySerializer(categories, many=True).data)
+
+    if request.method == "POST":
+        name = str(request.data.get("name", "")).strip()
+        if not name:
+            return Response({"detail": "name is required."}, status=400)
+        if not str(request.data.get("name_en", "")).strip() or not str(request.data.get("name_fa", "")).strip():
+            return Response({"detail": "English and Persian category names are required."}, status=400)
+        category = ArticleCategory(
+            name=name,
+            name_en=str(request.data.get("name_en", "")).strip(),
+            name_fa=str(request.data.get("name_fa", "")).strip(),
+            slug=str(request.data.get("slug", "")).strip() or slugify(name, allow_unicode=True),
+            description=str(request.data.get("description", "")),
+            description_en=str(request.data.get("description_en", "")),
+            description_fa=str(request.data.get("description_fa", "")),
+        )
+        try:
+            category.save()
+        except Exception:
+            return Response({"detail": "The category name or slug is already in use."}, status=409)
+        audit(request, "article_category_create", category)
+        return Response(ArticleCategorySerializer(category).data, status=201)
+
+    category = get_object_or_404(ArticleCategory, pk=request.data.get("id"))
+    if request.method == "DELETE":
+        if category.articles.exists():
+            return Response({"detail": "Move or remove articles in this category before deleting it."}, status=409)
+        audit(request, "article_category_delete", category)
+        category.delete()
+        return Response(status=204)
+
+    allowed = {"name", "name_en", "name_fa", "slug", "description", "description_en", "description_fa"}
+    changes = {key: value.strip() if isinstance(value, str) else value for key, value in request.data.items() if key in allowed}
+    for key, value in changes.items():
+        setattr(category, key, value)
+    if not category.name_en.strip() or not category.name_fa.strip():
+        return Response({"detail": "English and Persian category names are required."}, status=400)
+    try:
+        category.save()
+    except Exception:
+        return Response({"detail": "The category could not be saved. Check that its name and slug are unique."}, status=400)
+    audit(request, "article_category_update", category, changes)
+    return Response(ArticleCategorySerializer(category).data)
 
 
 @api_view(["GET", "POST"])

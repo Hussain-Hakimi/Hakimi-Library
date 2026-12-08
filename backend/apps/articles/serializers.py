@@ -13,7 +13,7 @@ class ArticleCategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ArticleCategory
-        fields = ("id", "name", "slug", "description", "article_count")
+        fields = ("id", "name", "name_en", "name_fa", "slug", "description", "description_en", "description_fa", "article_count")
 
 
 class ArticleListSerializer(serializers.ModelSerializer):

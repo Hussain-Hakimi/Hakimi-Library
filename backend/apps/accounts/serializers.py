@@ -6,6 +6,13 @@ from .models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
+    role = serializers.SerializerMethodField()
+
+    def get_role(self, user):
+        # Django createsuperuser sets is_superuser, while the custom role field
+        # retains its default value. Expose the effective administrator role.
+        return User.Role.SUPER_ADMIN if user.is_superuser else user.role
+
     class Meta:
         model = User
         fields = (

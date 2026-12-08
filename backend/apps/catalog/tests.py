@@ -110,3 +110,47 @@ class AdminUserManagementTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
+
+
+class SuperuserRoleCompatibilityTests(TestCase):
+    def setUp(self):
+        # createsuperuser sets Django's superuser flags; the custom library
+        # role remains MEMBER unless explicitly changed.
+        self.superuser = User.objects.create_superuser(
+            username="root-admin",
+            email="root@example.invalid",
+            password="a-secure-password",
+        )
+
+    def test_django_superuser_is_exposed_as_super_admin(self):
+        self.assertEqual(self.superuser.role, User.Role.MEMBER)
+        self.client.force_login(self.superuser)
+
+        profile = self.client.get(reverse("profile"))
+        dashboard = self.client.get(reverse("admin-dashboard"))
+
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.json()["role"], User.Role.SUPER_ADMIN)
+        self.assertEqual(dashboard.status_code, 200)
+
+    def test_django_superuser_can_manage_bilingual_book_categories(self):
+        self.client.force_login(self.superuser)
+        response = self.client.post(
+            reverse("admin-categories"),
+            {
+                "name": "Psychology",
+                "name_en": "Psychology",
+                "name_fa": "روان‌شناسی",
+                "description_en": "Mind and behavior",
+                "description_fa": "ذهن و رفتار",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["name_en"], "Psychology")
+        self.assertEqual(response.json()["name_fa"], "روان‌شناسی")
+
+        public_categories = self.client.get(reverse("category-list"))
+        self.assertEqual(public_categories.status_code, 200)
+        self.assertEqual(public_categories.json()[0]["name_fa"], "روان‌شناسی")

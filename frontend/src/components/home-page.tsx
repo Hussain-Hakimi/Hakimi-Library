@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useLocale } from "@/i18n/locale-context";
+import { categoryDescription, categoryLabel } from "@/i18n/category-label";
 import type { Book, Category } from "@/lib/catalog";
 import type { Article } from "@/lib/articles";
 
@@ -51,7 +52,7 @@ const copy = {
   en: {
     nav: ["Library", "Books", "Articles", "Categories", "About"],
     join: "Join Library", badge: "LIBRARY • BOOKS • IDEAS",
-    hero: "Each leaf,|a world of knowledge", heroSub: "هر برگ، یک جهان دانش",
+    hero: "Each leaf,|a world of knowledge", heroSub: "Knowledge, leaf by leaf.",
     heroPara: "Books, reading, psychology, economics, computer science and literature. One new book and one new idea every week.",
     explore: "Explore the Library", readArticles: "Read Articles",
     curated: "Thoughtfully selected", oneIdea: "One idea a day", pace: "Read at your pace",
@@ -82,14 +83,6 @@ const copy = {
   },
 } as const;
 
-const fallbackFields = [
-  { slug: "psychology", name: { fa: "روانشناسی", en: "Psychology" }, icon: "Ψ", description: { fa: "توجه، عادت و احساس؛ و تأثیر آن‌ها بر انتخاب‌های روزمره.", en: "Attention, habits, and emotion — and how they shape everyday choices." } },
-  { slug: "economics", name: { fa: "اقتصاد", en: "Economics" }, icon: "$", description: { fa: "بازار، پول و انگیزه‌ها را با زبانی روشن کشف کن.", en: "Explore markets, money, and incentives without jargon." } },
-  { slug: "computer-science", name: { fa: "علوم کامپیوتر", en: "Computer Science" }, icon: "<>", description: { fa: "مبانی کدنویسی، سیستم‌ها و تفکر منطقی.", en: "Foundations in code, systems, and logical thinking." } },
-  { slug: "literature", name: { fa: "ادبیات", en: "Literature" }, icon: "✦", description: { fa: "داستان‌هایی برای گسترش زبان، حافظه و تخیل.", en: "Stories that widen language, memory, and imagination." } },
-  { slug: "general-knowledge", name: { fa: "دانش عمومی", en: "General Knowledge" }, icon: "○", description: { fa: "ایده‌هایی از علم، تاریخ و زندگی روزمره.", en: "Curious ideas from science, history, and daily life." } },
-];
-
 function fieldIcon(name: string) {
   const value = name.toLowerCase();
   if (value.includes("psych") || value.includes("روان")) return "Ψ";
@@ -108,18 +101,12 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
   const fields = useMemo(() => categories.length
     ? categories.map((category) => ({
         slug: category.slug,
-        name: category.name,
-        description: category.description,
+        name: categoryLabel(category, locale),
+        description: categoryDescription(category, locale),
         count: category.book_count,
-        icon: fieldIcon(category.name),
+        icon: fieldIcon(category.name_en || category.name_fa || category.name),
       }))
-    : fallbackFields.map((field) => ({
-        slug: field.slug,
-        name: field.name[locale],
-        description: field.description[locale],
-        count: undefined as number | undefined,
-        icon: field.icon,
-      })), [categories, locale]);
+    : [], [categories, locale]);
   const visibleFields = fields.filter((field) => selectedField === "all" || field.slug === selectedField);
   const fieldLabel = (name: string | { fa: string; en: string }) => typeof name === "string" ? name : name[locale];
 
@@ -145,10 +132,10 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
           <div className="bd-logo-card">
             <div className="bd-est"><span />{fa ? "برای خوانندگان کنجکاو" : "EST. FOR CURIOUS READERS"}</div>
             {/* The stacked logo is the exact v2 asset used in the supplied reference HTML. */}
-            <Image src="/branding/bargdanesh_logo_v2_cutout.png" alt="برگ دانش — BargDanesh" className="bd-stacked-logo" width={1920} height={1280} priority />
+            <Image src="/branding/bargdanesh_logo_v2_cutout.png" alt="BargDanesh — Each leaf, a world of knowledge" className="bd-stacked-logo" width={1920} height={1280} priority />
             <div className="bd-gold-rule" />
             <div className="bd-logo-caption">
-              <div><strong>{fa ? "دانش، برگ به برگ" : "Knowledge, leaf by leaf."}</strong><span>{fa ? "Knowledge, leaf by leaf." : "هر برگ، یک جهان دانش"}</span></div>
+              <div><strong>{fa ? "دانش، برگ به برگ" : "Knowledge, leaf by leaf."}</strong><span>{fa ? "Knowledge, leaf by leaf." : "Each leaf, a world of knowledge."}</span></div>
               <span className="bd-leaf-mark" aria-hidden="true">✧</span>
             </div>
           </div>
@@ -194,11 +181,11 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
             <article className="bd-book-card" key={book.slug}>
               <Link href={`/books/${book.slug}`} className={`bd-book-cover bd-book-tone-${index + 1}`} aria-label={book.title}>
                 {book.cover_image_url ? <Image src={book.cover_image_url} alt="" width={600} height={800} unoptimized /> : <span className="bd-book-cover-placeholder">{book.title.slice(0, 1)}</span>}
-                <span className="bd-book-cover-meta">{book.categories[0]?.name || (fa ? "برگ دانش" : "BargDanesh")}</span>
+                <span className="bd-book-cover-meta">{(book.categories[0] ? (categoryLabel(book.categories[0], locale)) : (fa ? "برگ دانش" : "BargDanesh"))}</span>
               </Link>
-              <div className="bd-book-info"><p className="bd-book-category">{book.language === "fa" ? "دری / فارسی" : book.language === "en" ? "English" : "Other"}</p>
+              <div className="bd-book-info"><p className="bd-book-category">{book.language === "fa" ? (fa ? "دری / فارسی" : "Persian / Dari") : book.language === "en" ? "English" : (fa ? "سایر" : "Other")}</p>
                 <h3><Link href={`/books/${book.slug}`}>{book.title}</Link></h3>
-                <p className="bd-book-author">{book.authors.map((author) => author.name).join("، ")}</p>
+                <p className="bd-book-author">{book.authors.map((author) => author.name).join(fa ? "، " : ", ")}</p>
                 {book.description && <p className="bd-book-description">{book.description}</p>}
                 <Link href={`/books/${book.slug}`} className="bd-text-link">{t.readBook}<span aria-hidden="true">↗</span></Link>
               </div>
@@ -227,7 +214,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
             {articles.slice(0, 3).map((article) => (
               <Link href={`/articles/${article.slug}`} className="bd-article-card" key={article.slug}>
                 <div className="bd-article-cover">{article.cover_image_url ? <Image src={article.cover_image_url} alt="" width={800} height={500} unoptimized /> : <span aria-hidden="true">✦</span>}</div>
-                <p className="bd-article-meta">{article.category.name}{article.featured ? " · Featured" : ""}</p>
+                <p className="bd-article-meta">{categoryLabel(article.category, locale)}{article.featured ? (fa ? " · ویژه" : " · Featured") : ""}</p>
                 <h3>{article.title}</h3>
                 {article.excerpt && <p className="bd-article-excerpt">{article.excerpt}</p>}
                 <span className="bd-text-link">{t.readMore}<span aria-hidden="true">↗</span></span>

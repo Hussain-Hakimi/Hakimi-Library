@@ -376,3 +376,49 @@ class ArticleApiTests(TestCase):
         media = ArticleMedia.objects.get(public_id=response.json()["public_id"])
         self.assertFalse(media.verified)
         self.assertTrue(media.storage_key.startswith("articles/covers/"))
+
+
+class ArticleCategoryPermissionTests(TestCase):
+    def setUp(self):
+        self.editor = User.objects.create_user(
+            username="category-editor",
+            password="a-secure-password",
+            role=User.Role.EDITOR,
+        )
+        self.admin = User.objects.create_user(
+            username="category-admin",
+            password="a-secure-password",
+            role=User.Role.ADMIN,
+        )
+
+    def test_editor_can_read_categories_but_cannot_manage_them(self):
+        self.client.force_login(self.editor)
+        listing = self.client.get(reverse("admin-article-category-list"))
+        create = self.client.post(
+            reverse("admin-article-category-list"),
+            {
+                "name": "Science",
+                "name_en": "Science",
+                "name_fa": "علوم",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(create.status_code, 403)
+
+    def test_administrator_can_create_bilingual_article_category(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("admin-article-category-list"),
+            {
+                "name": "Science",
+                "name_en": "Science",
+                "name_fa": "علوم",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["name_en"], "Science")
+        self.assertEqual(response.json()["name_fa"], "علوم")

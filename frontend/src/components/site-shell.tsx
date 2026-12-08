@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { labels, type Locale } from "@/i18n/content";
 import { LocaleContext } from "@/i18n/locale-context";
 
@@ -19,7 +19,6 @@ type Theme = "light" | "dark";
 function getStoredLocale(): Locale {
   return window.localStorage.getItem(LOCALE_KEY) === "en" ? "en" : "fa";
 }
-function getServerLocale(): Locale { return "fa"; }
 function getStoredTheme(): Theme {
   return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
 }
@@ -34,12 +33,13 @@ function subscribe(eventName: string, onChange: () => void) {
   };
 }
 
-export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
+export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ children: ReactNode; initialLocale?: Locale }>) {
   const pathname = usePathname();
+  const router = useRouter();
   const locale = useSyncExternalStore(
     (onChange) => subscribe(LOCALE_CHANGE_EVENT, onChange),
     getStoredLocale,
-    getServerLocale,
+    () => initialLocale,
   );
   const theme = useSyncExternalStore(
     (onChange) => subscribe(THEME_CHANGE_EVENT, onChange),
@@ -55,7 +55,13 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
     document.documentElement.lang = locale;
     document.documentElement.dir = direction;
     document.documentElement.dataset.theme = theme;
-  }, [locale, direction, theme]);
+    const localeCookie = document.cookie.split("; ").find((item) => item.startsWith(`${LOCALE_KEY}=`))?.split("=")[1];
+    if (localeCookie !== locale) {
+      document.cookie = `${LOCALE_KEY}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
+      // Sync the server-rendered page with a locale saved before cookie persistence existed.
+      router.refresh();
+    }
+  }, [locale, direction, theme, router]);
 
   // Lock background scrolling while the mobile drawer is open and support Escape.
   useEffect(() => {
@@ -73,8 +79,12 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
   }, [open]);
 
   const toggleLocale = (next: Locale) => {
+    if (next === locale) return;
     window.localStorage.setItem(LOCALE_KEY, next);
+    document.cookie = `${LOCALE_KEY}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
+    // Refresh Server Components so their text follows the newly selected locale.
+    router.refresh();
   };
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
@@ -125,7 +135,7 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
           <div className="bd-drawer-backdrop" onClick={() => setOpen(false)}>
             <aside id="bd-mobile-drawer" className="bd-drawer" role="dialog" aria-modal="true" aria-label={fa ? "منوی اصلی" : "Main menu"} onClick={(event) => event.stopPropagation()}>
               <div className="bd-drawer-heading">
-                <div className="bd-brand"><Image src="/branding/bargdanesh_logo_circular_cutout.png" alt="" width={100} height={100} /><span><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><small>{fa ? "BargDanesh" : "برگ دانش"}</small></span></div>
+                <div className="bd-brand"><Image src="/branding/bargdanesh_logo_circular_cutout.png" alt="" width={100} height={100} /><span><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><small>{fa ? "BargDanesh" : "Each leaf, a world of knowledge"}</small></span></div>
                 <button type="button" className="bd-drawer-close" onClick={() => setOpen(false)} aria-label={fa ? "بستن منو" : "Close menu"}>×</button>
               </div>
               <nav className="bd-drawer-nav" aria-label="Mobile navigation">
@@ -135,7 +145,7 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
               </nav>
               <div className="bd-drawer-settings">
                 <p>{fa ? "تنظیمات" : "SETTINGS"}</p>
-                <div className="bd-drawer-languages"><button type="button" onClick={() => toggleLocale("fa")} aria-pressed={fa}>FA — فارسی</button><button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN — English</button></div>
+                <div className="bd-drawer-languages"><button type="button" onClick={() => toggleLocale("fa")} aria-pressed={fa}>FA — Persian</button><button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN — English</button></div>
                 <button type="button" className="bd-drawer-theme" onClick={toggleTheme}>{theme === "light" ? copy.darkMode : copy.lightMode}</button>
               </div>
             </aside>

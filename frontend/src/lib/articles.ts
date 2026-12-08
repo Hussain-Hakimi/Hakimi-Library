@@ -2,8 +2,12 @@ export type ArticleTag = { name: string; slug: string };
 export type ArticleCategory = {
   id?: number;
   name: string;
+  name_en?: string;
+  name_fa?: string;
   slug: string;
   description: string;
+  description_en?: string;
+  description_fa?: string;
   article_count?: number;
 };
 export type Article = {
