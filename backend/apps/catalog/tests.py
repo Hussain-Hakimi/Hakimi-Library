@@ -110,3 +110,16 @@ class AdminUserManagementTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_django_superuser_can_access_admin_dashboard_even_with_member_role(self):
+        root = User.objects.create_superuser(
+            username="root-admin",
+            email="root@example.com",
+            password="a-secure-password",
+        )
+        self.client.force_login(root)
+
+        response = self.client.get(reverse("admin-dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(root.role, User.Role.MEMBER)
