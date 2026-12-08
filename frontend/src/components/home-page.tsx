@@ -82,14 +82,6 @@ const copy = {
   },
 } as const;
 
-const fallbackFields = [
-  { slug: "psychology", name: { fa: "روانشناسی", en: "Psychology" }, icon: "Ψ", description: { fa: "توجه، عادت و احساس؛ و تأثیر آن‌ها بر انتخاب‌های روزمره.", en: "Attention, habits, and emotion — and how they shape everyday choices." } },
-  { slug: "economics", name: { fa: "اقتصاد", en: "Economics" }, icon: "$", description: { fa: "بازار، پول و انگیزه‌ها را با زبانی روشن کشف کن.", en: "Explore markets, money, and incentives without jargon." } },
-  { slug: "computer-science", name: { fa: "علوم کامپیوتر", en: "Computer Science" }, icon: "<>", description: { fa: "مبانی کدنویسی، سیستم‌ها و تفکر منطقی.", en: "Foundations in code, systems, and logical thinking." } },
-  { slug: "literature", name: { fa: "ادبیات", en: "Literature" }, icon: "✦", description: { fa: "داستان‌هایی برای گسترش زبان، حافظه و تخیل.", en: "Stories that widen language, memory, and imagination." } },
-  { slug: "general-knowledge", name: { fa: "دانش عمومی", en: "General Knowledge" }, icon: "○", description: { fa: "ایده‌هایی از علم، تاریخ و زندگی روزمره.", en: "Curious ideas from science, history, and daily life." } },
-];
-
 function fieldIcon(name: string) {
   const value = name.toLowerCase();
   if (value.includes("psych") || value.includes("روان")) return "Ψ";
@@ -108,18 +100,12 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
   const fields = useMemo(() => categories.length
     ? categories.map((category) => ({
         slug: category.slug,
-        name: category.name,
-        description: category.description,
+        name: (locale === "en" ? category.name_en : category.name_fa) || category.name,
+        description: (locale === "en" ? category.description_en : category.description_fa) || category.description,
         count: category.book_count,
-        icon: fieldIcon(category.name),
+        icon: fieldIcon(category.name_en || category.name_fa || category.name),
       }))
-    : fallbackFields.map((field) => ({
-        slug: field.slug,
-        name: field.name[locale],
-        description: field.description[locale],
-        count: undefined as number | undefined,
-        icon: field.icon,
-      })), [categories, locale]);
+    : [], [categories, locale]);
   const visibleFields = fields.filter((field) => selectedField === "all" || field.slug === selectedField);
   const fieldLabel = (name: string | { fa: string; en: string }) => typeof name === "string" ? name : name[locale];
 
