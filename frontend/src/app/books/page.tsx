@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { categoryLabel } from "@/i18n/category-label";
+import { categoryLabel as getCategoryLabel } from "@/i18n/category-label";
 import { BookCard } from "@/components/catalog/book-card";
 import { getBooks, getCategories } from "@/lib/catalog";
 
@@ -12,7 +12,7 @@ export default async function BooksPage({ searchParams }: Props) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => Boolean(value)) as [string, string][]).toString();
   const [books, categories] = await Promise.all([getBooks(query), getCategories()]);
   const categoryLabel = (category: { name: string; name_en?: string; name_fa?: string }) =>
-    categoryLabel(category, en ? "en" : "fa");
+    getCategoryLabel(category, en ? "en" : "fa");
   return (
     <section className="catalog-page container">
       <p className="eyebrow">{en ? "Library collection" : "مجموعهٔ کتابخانه"}</p>
