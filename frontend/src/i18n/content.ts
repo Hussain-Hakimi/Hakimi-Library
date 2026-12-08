@@ -30,7 +30,7 @@ export const labels = {
     returnHome: "بازگشت به خانه",
   },
   en: {
-    languageName: "فارسی",
+    languageName: "Persian",
     brand: "BargDanesh",
     tagline: "Each leaf, a world of knowledge",
     darkMode: "Dark mode",
