@@ -235,6 +235,8 @@ def admin_article_category_list(request):
         name = str(request.data.get("name", "")).strip()
         if not name:
             return Response({"detail": "name is required."}, status=400)
+        if not str(request.data.get("name_en", "")).strip() or not str(request.data.get("name_fa", "")).strip():
+            return Response({"detail": "English and Persian category names are required."}, status=400)
         category = ArticleCategory(
             name=name,
             name_en=str(request.data.get("name_en", "")).strip(),
@@ -263,6 +265,8 @@ def admin_article_category_list(request):
     changes = {key: value.strip() if isinstance(value, str) else value for key, value in request.data.items() if key in allowed}
     for key, value in changes.items():
         setattr(category, key, value)
+    if not category.name_en.strip() or not category.name_fa.strip():
+        return Response({"detail": "English and Persian category names are required."}, status=400)
     try:
         category.save()
     except Exception:
