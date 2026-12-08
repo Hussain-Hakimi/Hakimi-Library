@@ -4,9 +4,9 @@ import { getArticles } from "@/lib/articles";
 
 export default async function HomePage() {
   const [bookPage, categories, articlePage] = await Promise.all([
-    getBooks("ordering=-created_at&page_size=6"),
+    getBooks("ordering=newest&page_size=3"),
     getCategories(),
-    getArticles("ordering=-published_at&page_size=6"),
+    getArticles("page_size=3"),
   ]);
 
   return (
