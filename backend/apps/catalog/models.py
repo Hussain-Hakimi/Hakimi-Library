@@ -29,7 +29,11 @@ class Author(TimeStampedModel):
 
 
 class Category(TimeStampedModel):
+    # Keep name as the stable, required legacy label. The two optional fields
+    # provide explicit interface labels without changing existing category data.
     name = models.CharField(max_length=120, unique=True)
+    name_fa = models.CharField(max_length=120, blank=True)
+    name_en = models.CharField(max_length=120, blank=True)
     slug = models.SlugField(max_length=140, unique=True)
     description = models.TextField(blank=True)
 
