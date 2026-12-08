@@ -24,3 +24,13 @@ export function categoryDescription(category: BilingualCategoryDescription, loca
   if (locale === "en") return category.description_en?.trim() || "Description translation needed";
   return category.description_fa?.trim() || "توضیحات نیازمند ترجمه";
 }
+
+type BilingualCategoryDescription = {
+  description_en?: string | null;
+  description_fa?: string | null;
+};
+
+export function categoryDescription(category: BilingualCategoryDescription, locale: Locale): string {
+  if (locale === "en") return category.description_en?.trim() || "Description translation needed";
+  return category.description_fa?.trim() || "توضیحات نیازمند ترجمه";
+}
