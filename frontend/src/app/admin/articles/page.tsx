@@ -296,12 +296,12 @@ export default function ArticleManagementPage() {
       <p className="eyebrow">{t("انتشار", "Publishing")}</p>
       <h1>{t("مدیریت مقاله‌ها", "Article management")}</h1>
       <p className="admin-intro">
-        Save drafts, preview content, then publish when it is ready.
+        {t("پیش‌نویس‌ها را ذخیره کنید، محتوا را پیش‌نمایش کنید و پس از آماده‌شدن منتشر کنید.", "Save drafts, preview content, then publish when it is ready.")}
       </p>
       <div className="article-admin-actions">
         <Link className="button secondary" href="/admin">{t("داشبورد مدیریت", "Admin dashboard")}</Link>
         <button className="button primary" type="button" onClick={startNewArticle}>
-          New article
+          {t("مقالهٔ تازه", "New article")}
         </button>
       </div>
       {message && <p className="form-message" role="status">{message}</p>}
@@ -317,7 +317,7 @@ export default function ArticleManagementPage() {
               disabled={busy}
             >
               <strong>{item.title}</strong>
-              <span>{t(item.status === "published" ? "منتشرشده" : item.status === "archived" ? "بایگانی‌شده" : "پیش‌نویس", item.status === "published" ? "Published" : item.status === "archived" ? "Archived" : "Draft")} · {item.language}</span>
+              <span>{t(item.status === "published" ? "منتشرشده" : item.status === "archived" ? "بایگانی‌شده" : "پیش‌نویس", item.status === "published" ? "Published" : item.status === "archived" ? "Archived" : "Draft")} · {item.language === "fa" ? t("دری / فارسی", "Persian / Dari") : t("انگلیسی", "English")}</span>
             </button>
           )) : <p>{t("هنوز مقاله‌ای وجود ندارد.", "No articles yet.")}</p>}
         </aside>
@@ -325,7 +325,7 @@ export default function ArticleManagementPage() {
           <form className="article-editor-form" onSubmit={saveDraft}>
             <div className="article-editor-heading">
               <h2>{article.id ? t("ویرایش مقاله", "Edit article") : t("ایجاد مقاله", "Create article")}</h2>
-              <span className={`status-pill status-${article.status}`}>{article.status}</span>
+              <span className={`status-pill status-${article.status}`}>{t(article.status === "published" ? "منتشرشده" : article.status === "archived" ? "بایگانی‌شده" : "پیش‌نویس", article.status === "published" ? "Published" : article.status === "archived" ? "Archived" : "Draft")}</span>
             </div>
             <label>{t("عنوان", "Title")}
               <input
@@ -383,7 +383,7 @@ export default function ArticleManagementPage() {
                 checked={article.featured}
                 onChange={(event) => setArticle({ ...article, featured: event.target.checked })}
               />
-              Featured article
+              {t("مقالهٔ ویژه", "Featured article")}
             </label>
             <label>{t("تصویر جلد", "Cover image")}
               <input
