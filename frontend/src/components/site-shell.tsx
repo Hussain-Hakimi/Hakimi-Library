@@ -136,7 +136,7 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
               </nav>
               <div className="bd-drawer-settings">
                 <p>{fa ? "تنظیمات" : "SETTINGS"}</p>
-                <div className="bd-drawer-languages"><button type="button" onClick={() => toggleLocale("fa")} aria-pressed={fa}>FA — فارسی</button><button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN — English</button></div>
+                <div className="bd-drawer-languages"><button type="button" onClick={() => toggleLocale("fa")} aria-pressed={fa}>FA — Persian</button><button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN — English</button></div>
                 <button type="button" className="bd-drawer-theme" onClick={toggleTheme}>{theme === "light" ? copy.darkMode : copy.lightMode}</button>
               </div>
             </aside>
