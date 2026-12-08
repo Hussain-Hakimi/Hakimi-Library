@@ -1,7 +1,6 @@
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view,permission_classes
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from apps.accounts.models import User
 from apps.accounts.permissions import IsAdministrator,IsEditorOrAdministrator
@@ -10,17 +9,20 @@ from .models import Book,Category
 from .serializers import BookListSerializer,CategorySerializer
 
 def audit(request,action,target,detail=None): AuditLog.objects.create(actor=request.user,action=action,target_type=target.__class__.__name__,target_id=str(target.pk),detail=detail or {})
+
 @api_view(["GET"])
 @permission_classes([IsEditorOrAdministrator])
 def admin_dashboard(request):
     return Response({"books":Book.objects.count(),"published":Book.objects.filter(is_published=True).count(),"pending_rights":Book.objects.filter(rights_review_status=Book.ReviewStatus.PENDING).count(),"users":User.objects.count()})
+
 @api_view(["GET","PATCH"])
 @permission_classes([IsEditorOrAdministrator])
 def admin_books(request):
     if request.method=="GET": return Response(BookListSerializer(Book.objects.all().prefetch_related("authors","categories")[:100],many=True).data)
-    book=get_object_or_404(Book,pk=request.data.get("id")); allowed={"is_published","is_readable","is_downloadable","rights_review_status"}; changes={key:value for key,value in request.data.items() if key in allowed};
+    book=get_object_or_404(Book,pk=request.data.get("id")); allowed={"is_published","is_readable","is_downloadable","rights_review_status"}; changes={key:value for key,value in request.data.items() if key in allowed}
     for key,value in changes.items(): setattr(book,key,value)
     book.save(); audit(request,"update_book",book,changes); return Response(BookListSerializer(book).data)
+
 @api_view(["GET", "POST", "PATCH", "DELETE"])
 @permission_classes([IsAdministrator])
 def admin_categories(request):
@@ -52,7 +54,12 @@ def admin_categories(request):
 
     category = get_object_or_404(Category, pk=request.data.get("id"))
     if request.method == "DELETE":
-        category.books.clear()
+        # Preserve book-category relationships: require reassignment before deletion.
+        if category.books.exists():
+            return Response(
+                {"detail": "Move the books to another category before deleting this category."},
+                status=409,
+            )
         audit(request, "delete_category", category)
         category.delete()
         return Response(status=204)
