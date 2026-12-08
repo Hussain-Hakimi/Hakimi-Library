@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
@@ -86,7 +87,7 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
         <header className="bd-header">
           <div className="bd-header-inner">
             <Link className="bd-brand" href="/" aria-label="BargDanesh home">
-              <img src="/branding/bargdanesh_logo_circular_cutout.png" alt="" />
+              <Image src="/branding/bargdanesh_logo_circular_cutout.png" alt="" width={100} height={100} />
               <span><strong>{copy.brand}</strong><small>{copy.tagline}</small></span>
             </Link>
             <nav className="bd-desktop-nav" aria-label="Primary navigation">
