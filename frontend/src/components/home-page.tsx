@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useLocale } from "@/i18n/locale-context";
 import type { Book, Category } from "@/lib/catalog";
@@ -144,7 +145,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
           <div className="bd-logo-card">
             <div className="bd-est"><span />{fa ? "برای خوانندگان کنجکاو" : "EST. FOR CURIOUS READERS"}</div>
             {/* The stacked logo is the exact v2 asset used in the supplied reference HTML. */}
-            <img src="/branding/bargdanesh_logo_v2_cutout.png" alt="برگ دانش — BargDanesh" className="bd-stacked-logo" />
+            <Image src="/branding/bargdanesh_logo_v2_cutout.png" alt="برگ دانش — BargDanesh" className="bd-stacked-logo" width={1920} height={1280} priority />
             <div className="bd-gold-rule" />
             <div className="bd-logo-caption">
               <div><strong>{fa ? "دانش، برگ به برگ" : "Knowledge, leaf by leaf."}</strong><span>{fa ? "Knowledge, leaf by leaf." : "هر برگ، یک جهان دانش"}</span></div>
@@ -192,7 +193,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
           {books.slice(0, 3).map((book, index) => (
             <article className="bd-book-card" key={book.slug}>
               <Link href={`/books/${book.slug}`} className={`bd-book-cover bd-book-tone-${index + 1}`} aria-label={book.title}>
-                {book.cover_image_url ? <img src={book.cover_image_url} alt="" loading="lazy" /> : <span className="bd-book-cover-placeholder">{book.title.slice(0, 1)}</span>}
+                {book.cover_image_url ? <Image src={book.cover_image_url} alt="" width={600} height={800} unoptimized /> : <span className="bd-book-cover-placeholder">{book.title.slice(0, 1)}</span>}
                 <span className="bd-book-cover-meta">{book.categories[0]?.name || (fa ? "برگ دانش" : "BargDanesh")}</span>
               </Link>
               <div className="bd-book-info"><p className="bd-book-category">{book.language === "fa" ? "دری / فارسی" : book.language === "en" ? "English" : "Other"}</p>
@@ -225,7 +226,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
           {articles.length ? <div className="bd-article-grid">
             {articles.slice(0, 3).map((article) => (
               <Link href={`/articles/${article.slug}`} className="bd-article-card" key={article.slug}>
-                <div className="bd-article-cover">{article.cover_image_url ? <img src={article.cover_image_url} alt="" loading="lazy" /> : <span aria-hidden="true">✦</span>}</div>
+                <div className="bd-article-cover">{article.cover_image_url ? <Image src={article.cover_image_url} alt="" width={800} height={500} unoptimized /> : <span aria-hidden="true">✦</span>}</div>
                 <p className="bd-article-meta">{article.category.name}{article.featured ? " · Featured" : ""}</p>
                 <h3>{article.title}</h3>
                 {article.excerpt && <p className="bd-article-excerpt">{article.excerpt}</p>}
@@ -253,7 +254,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
         <div className="bd-container">
           <div className="bd-footer-grid">
             <div className="bd-footer-brand">
-              <div className="bd-footer-logo"><img src="/branding/bargdanesh_logo_circular_cutout.png" alt="" /><div><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><span>{fa ? "BargDanesh" : "برگ دانش"}</span></div></div>
+              <div className="bd-footer-logo"><Image src="/branding/bargdanesh_logo_circular_cutout.png" alt="" width={100} height={100} /><div><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><span>{fa ? "BargDanesh" : "برگ دانش"}</span></div></div>
               <p>{t.footerAbout}</p>
             </div>
             <nav aria-label={t.exploreLabel}><h3>{t.exploreLabel}</h3><ul><li><Link href="/books">{t.nav[1]}</Link></li><li><Link href="/articles">{t.nav[2]}</Link></li><li><Link href="/categories">{t.nav[3]}</Link></li><li><Link href="/about">{t.nav[4]}</Link></li></ul></nav>
