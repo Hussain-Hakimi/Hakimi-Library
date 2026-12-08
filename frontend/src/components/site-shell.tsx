@@ -34,12 +34,12 @@ function subscribe(eventName: string, onChange: () => void) {
   };
 }
 
-export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
+export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ children: ReactNode; initialLocale?: Locale }>) {
   const pathname = usePathname();
   const locale = useSyncExternalStore(
     (onChange) => subscribe(LOCALE_CHANGE_EVENT, onChange),
     getStoredLocale,
-    getServerLocale,
+    () => initialLocale,
   );
   const theme = useSyncExternalStore(
     (onChange) => subscribe(THEME_CHANGE_EVENT, onChange),
@@ -74,6 +74,7 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
 
   const toggleLocale = (next: Locale) => {
     window.localStorage.setItem(LOCALE_KEY, next);
+    document.cookie = `${LOCALE_KEY}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
   };
   const toggleTheme = () => {
