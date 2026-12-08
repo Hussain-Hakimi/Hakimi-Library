@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
+import { categoryLabel } from "@/i18n/category-label";
 import { ArticleContent } from "@/components/articles/article-content";
 import { getArticle, getArticles } from "@/lib/articles";
 
@@ -37,7 +38,7 @@ export default async function ArticleDetailPage({ params }: Props) {
   if (!article) notFound();
 
   const en = (await cookies()).get("hakimi-library-locale")?.value === "en";
-  const categoryName = (category: { name: string; name_en?: string; name_fa?: string }) => (en ? category.name_en : category.name_fa) || category.name;
+  const categoryName = (category: { name: string; name_en?: string; name_fa?: string }) => categoryLabel(category, en ? "en" : "fa");
   const [relatedResponse] = await Promise.all([
     getArticles(`category=${encodeURIComponent(article.category.slug)}&page_size=4`),
   ]);
