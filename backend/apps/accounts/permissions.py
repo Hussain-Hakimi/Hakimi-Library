@@ -6,7 +6,7 @@ class HasLibraryRole(BasePermission):
     allowed_roles: set[str] = set()
 
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_active and not request.user.is_suspended and request.user.role in self.allowed_roles)
+        return bool(request.user and request.user.is_authenticated and request.user.is_active and not request.user.is_suspended and (request.user.is_superuser or request.user.role in self.allowed_roles))
 
 
 class IsAdministrator(HasLibraryRole):
