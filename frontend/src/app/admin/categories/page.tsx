@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, currentUser } from "@/lib/auth";
 import { useLocale } from "@/i18n/locale-context";
+import { categoryLabel } from "@/i18n/category-label";
 import type { Category } from "@/lib/catalog";
 import type { ArticleCategory } from "@/lib/articles";
 
@@ -125,7 +126,7 @@ export default function CategoryManagementPage() {
           <h2>{en ? "Existing categories" : "دسته‌بندی‌های موجود"}</h2>
           {categories.length ? categories.map((category) => (
             <div className="admin-category-row" key={category.id ?? category.slug}>
-              <div><strong>{(en ? category.name_en : category.name_fa) || category.name}</strong><small>{category.slug}</small></div>
+              <div><strong>{categoryLabel(category, en ? "en" : "fa")}</strong><small>{category.slug}</small></div>
               <div className="admin-category-actions">
                 <button type="button" disabled={busy} onClick={() => edit(category)}>{en ? "Edit" : "ویرایش"}</button>
                 <button type="button" disabled={busy} onClick={() => remove(category)}>{en ? "Delete" : "حذف"}</button>
