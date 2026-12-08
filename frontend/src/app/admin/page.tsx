@@ -22,7 +22,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     currentUser().then(async (current) => {
-      if (!["super_admin", "admin", "editor", "moderator"].includes(current.role)) {
+      if (!["super_admin", "admin", "editor"].includes(current.role)) {
         throw new Error("Not authorized");
       }
       setUser(current);
@@ -56,7 +56,6 @@ export default function AdminPage() {
     super_admin: en ? "Super administrator" : "مدیر ارشد",
     admin: en ? "Administrator" : "مدیر",
     editor: en ? "Editor" : "ویراستار",
-    moderator: en ? "Moderator" : "ناظر",
   };
 
   return (
