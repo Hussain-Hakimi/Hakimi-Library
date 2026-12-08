@@ -293,13 +293,13 @@ export default function ArticleManagementPage() {
 
   return (
     <section className="admin-page article-admin container">
-      <p className="eyebrow">Publishing</p>
-      <h1>Article management</h1>
+      <p className="eyebrow">{t("انتشار", "Publishing")}</p>
+      <h1>{t("مدیریت مقاله‌ها", "Article management")}</h1>
       <p className="admin-intro">
         Save drafts, preview content, then publish when it is ready.
       </p>
       <div className="article-admin-actions">
-        <Link className="button secondary" href="/admin">Admin dashboard</Link>
+        <Link className="button secondary" href="/admin">{t("داشبورد مدیریت", "Admin dashboard")}</Link>
         <button className="button primary" type="button" onClick={startNewArticle}>
           New article
         </button>
@@ -307,7 +307,7 @@ export default function ArticleManagementPage() {
       {message && <p className="form-message" role="status">{message}</p>}
       <div className="article-admin-layout">
         <aside className="article-admin-list" aria-label=t("مقاله‌ها", "Articles")>
-          <h2>All articles</h2>
+          <h2>{t("همهٔ مقاله‌ها", "All articles")}</h2>
           {articles.length ? articles.map((item) => (
             <button
               type="button"
@@ -319,7 +319,7 @@ export default function ArticleManagementPage() {
               <strong>{item.title}</strong>
               <span>{item.status} · {item.language}</span>
             </button>
-          )) : <p>No articles yet.</p>}
+          )) : <p>{t("هنوز مقاله‌ای وجود ندارد.", "No articles yet.")}</p>}
         </aside>
         {article && (
           <form className="article-editor-form" onSubmit={saveDraft}>
@@ -327,7 +327,7 @@ export default function ArticleManagementPage() {
               <h2>{article.id ? t("ویرایش مقاله", "Edit article") : t("ایجاد مقاله", "Create article")}</h2>
               <span className={`status-pill status-${article.status}`}>{article.status}</span>
             </div>
-            <label>Title
+            <label>{t("عنوان", "Title")}
               <input
                 required
                 maxLength={500}
@@ -335,14 +335,14 @@ export default function ArticleManagementPage() {
                 onChange={(event) => setArticle({ ...article, title: event.target.value })}
               />
             </label>
-            <label>Slug
+            <label>{t("شناسه", "Slug")}
               <input
                 value={article.slug}
                 onChange={(event) => setArticle({ ...article, slug: event.target.value })}
                 placeholder=t("از عنوان ساخته می‌شود", "Generated from the title")
               />
             </label>
-            <label>Excerpt
+            <label>{t("خلاصه", "Excerpt")}
               <textarea
                 maxLength={1000}
                 rows={3}
@@ -351,7 +351,7 @@ export default function ArticleManagementPage() {
               />
             </label>
             <div className="editor-form-grid">
-              <label>Language
+              <label>{t("زبان", "Language")}
                 <select
                   value={article.language}
                   onChange={(event) => setArticle({ ...article, language: event.target.value as "fa" | "en" })}
@@ -360,7 +360,7 @@ export default function ArticleManagementPage() {
                   <option value="en">English</option>
                 </select>
               </label>
-              <label>Category
+              <label>{t("دسته‌بندی", "Category")}
                 <select
                   value={article.category.slug}
                   required
@@ -369,12 +369,12 @@ export default function ArticleManagementPage() {
                     category: categories.find((category) => category.slug === event.target.value) ?? article.category,
                   })}
                 >
-                  <option value="">Select category</option>
+                  <option value="">{t("انتخاب دسته‌بندی", "Select category")}</option>
                   {categories.map((category) => <option key={category.slug} value={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</option>)}
                 </select>
               </label>
             </div>
-            <label>Tags, separated by commas
+            <label>{t("برچسب‌ها، جداشده با ویرگول", "Tags, separated by commas")}
               <input value={tagNames} onChange={(event) => setTagNames(event.target.value)} />
             </label>
             <label className="article-check">
@@ -385,7 +385,7 @@ export default function ArticleManagementPage() {
               />
               Featured article
             </label>
-            <label>Cover image
+            <label>{t("تصویر جلد", "Cover image")}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -397,11 +397,11 @@ export default function ArticleManagementPage() {
             </label>
             {article.cover_image_url && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="article-cover-preview" src={article.cover_image_url} alt=t("تصویر جلد فعلی", "Current cover") />
+              <img className="article-cover-preview" src={article.cover_image_url} alt={t("تصویر جلد فعلی", "Current cover")} />
             )}
             <section className="editor-section">
               <div className="editor-section-title">
-                <h3>Article content</h3>
+                <h3>{t("محتوای مقاله", "Article content")}</h3>
                 <button type="button" onClick={() => setPreview(!preview)}>
                   {preview ? t("ادامهٔ ویرایش", "Continue editing") : t("پیش‌نمایش", "Preview")}
                 </button>
@@ -421,15 +421,15 @@ export default function ArticleManagementPage() {
               )}
             </section>
             <section className="editor-section">
-              <h3>Search and sharing</h3>
-              <label>SEO title
+              <h3>{t("جست‌وجو و اشتراک‌گذاری", "Search and sharing")}</h3>
+              <label>{t("عنوان سئو", "SEO title")}
                 <input
                   maxLength={160}
                   value={article.seo_title ?? ""}
                   onChange={(event) => setArticle({ ...article, seo_title: event.target.value })}
                 />
               </label>
-              <label>SEO description
+              <label>{t("توضیحات سئو", "SEO description")}
                 <textarea
                   maxLength={320}
                   rows={2}
@@ -439,28 +439,28 @@ export default function ArticleManagementPage() {
               </label>
             </section>
             <div className="article-form-actions">
-              <button className="button secondary" type="submit" disabled={busy}>Save draft</button>
+              <button className="button secondary" type="submit" disabled={busy}>{t("ذخیرهٔ پیش‌نویس", "Save draft")}</button>
               {canPublish && (
                 article.status === "published" ? (
-                  <button className="button secondary" type="button" disabled={busy} onClick={unpublishArticle}>Unpublish</button>
+                  <button className="button secondary" type="button" disabled={busy} onClick={unpublishArticle}>{t("لغو انتشار", "Unpublish")}</button>
                 ) : (
-                  <button className="button primary" type="button" disabled={busy} onClick={publishArticle}>Publish</button>
+                  <button className="button primary" type="button" disabled={busy} onClick={publishArticle}>{t("انتشار", "Publish")}</button>
                 )
               )}
               {article.id > 0 && (
-                <button className="danger-button" type="button" disabled={busy} onClick={removeArticle}>Delete</button>
+                <button className="danger-button" type="button" disabled={busy} onClick={removeArticle}>{t("حذف", "Delete")}</button>
               )}
             </div>
           </form>
         )}
       </div>
       <section className="category-editor">
-        <h2>Article categories</h2>
-        <p>Categories are managed here and are only shown publicly when they contain published articles.</p>
+        <h2>{t("دسته‌بندی مقاله‌ها", "Article categories")}</h2>
+        <p>{t("دسته‌بندی‌ها از اینجا مدیریت می‌شوند و در وب‌سایت عمومی نمایش داده می‌شوند.", "Manage article categories here. They are also available on the public website.")}</p>
         <form onSubmit={createCategory}>
-          <input name="name" required maxLength={120} placeholder=t("نام دسته‌بندی", "Category name") />
-          <input name="description" placeholder=t("توضیحات", "Description") />
-          <button className="button secondary">Add category</button>
+          <input name="name" required maxLength={120} placeholder={t("نام دسته‌بندی", "Category name")} />
+          <input name="description" placeholder={t("توضیحات", "Description")} />
+          <button className="button secondary">{t("افزودن دسته‌بندی", "Add category")}</button>
         </form>
         <div className="category-chips">{categories.map((category) => <span key={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</span>)}</div>
       </section>
