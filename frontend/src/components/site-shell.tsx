@@ -55,8 +55,6 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
     document.documentElement.dataset.theme = theme;
   }, [locale, direction, theme]);
 
-  useEffect(() => { setOpen(false); }, [pathname]);
-
   const toggleLocale = (next: Locale) => {
     window.localStorage.setItem(LOCALE_KEY, next);
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
