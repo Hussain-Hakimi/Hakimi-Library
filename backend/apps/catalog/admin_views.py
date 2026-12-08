@@ -48,20 +48,50 @@ def admin_books(request):
     return Response(BookListSerializer(book).data)
 
 
-@api_view(["GET", "POST"])
+@api_view(["GET", "POST", "PATCH", "DELETE"])
 @permission_classes([IsEditorOrAdministrator])
 def admin_categories(request):
     if request.method == "POST":
         category = Category.objects.create(
-            name=request.data.get("name", ""),
-            description=request.data.get("description", ""),
+            name=request.data.get("name", "").strip(),
+            name_fa=request.data.get("name_fa", "").strip(),
+            name_en=request.data.get("name_en", "").strip(),
+            description=request.data.get("description", "").strip(),
         )
         audit(request, "create_category", category)
         return Response(CategorySerializer(category).data, status=201)
-    return Response(CategorySerializer(
-        Category.objects.annotate(book_count=Count("books")),
-        many=True,
-    ).data)
+
+    if request.method == "GET":
+        categories = Category.objects.annotate(book_count=Count("books"))
+        return Response(CategorySerializer(categories, many=True).data)
+
+    category = get_object_or_404(Category, slug=request.data.get("slug") or request.query_params.get("slug"))
+    if request.method == "DELETE":
+        if category.books.exists():
+            return Response(
+                {"detail": "This category is assigned to books. Reassign those books before deleting it."},
+                status=409,
+            )
+        audit(request, "delete_category", category)
+        category.delete()
+        return Response(status=204)
+
+    allowed = {"name", "name_fa", "name_en", "description"}
+    changes = {}
+    for key in allowed:
+        if key in request.data:
+            value = request.data[key]
+            if not isinstance(value, str):
+                return Response({"detail": f"{key} must be text."}, status=400)
+            changes[key] = value.strip()
+    if "name" in changes and not changes["name"]:
+        return Response({"detail": "The canonical category name is required."}, status=400)
+    for key, value in changes.items():
+        setattr(category, key, value)
+    category.save()
+    audit(request, "update_category", category, changes)
+    category.book_count = category.books.count()
+    return Response(CategorySerializer(category).data)
 
 
 @api_view(["GET", "PATCH"])
@@ -97,8 +127,6 @@ def admin_users(request):
         request.user.is_superuser or request.user.role == User.Role.SUPER_ADMIN
     ):
         return Response({"detail": "Only Super Admin may assign roles."}, status=403)
-
-    # Never allow an API role change to strip Django superuser status.
     if user.is_superuser and "role" in changes and changes["role"] != User.Role.SUPER_ADMIN:
         return Response({"detail": "A Django superuser must remain a Super Admin."}, status=400)
 
