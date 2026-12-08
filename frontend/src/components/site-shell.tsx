@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { labels, type Locale } from "@/i18n/content";
@@ -56,6 +57,21 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
     document.documentElement.dataset.theme = theme;
   }, [locale, direction, theme]);
 
+  // Lock background scrolling while the mobile drawer is open and support Escape.
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
   const toggleLocale = (next: Locale) => {
     window.localStorage.setItem(LOCALE_KEY, next);
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
@@ -103,7 +119,10 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
               <button className="bd-menu-toggle" type="button" aria-label={open ? (fa ? "بستن منو" : "Close menu") : (fa ? "باز کردن منو" : "Open menu")} aria-expanded={open} aria-controls="bd-mobile-drawer" onClick={() => setOpen((value) => !value)}>{open ? "×" : "☰"}</button>
             </div>
           </div>
-          {open && <div className="bd-drawer-backdrop" onClick={() => setOpen(false)}>
+
+        </header>
+        {open && createPortal(
+          <div className="bd-drawer-backdrop" onClick={() => setOpen(false)}>
             <aside id="bd-mobile-drawer" className="bd-drawer" role="dialog" aria-modal="true" aria-label={fa ? "منوی اصلی" : "Main menu"} onClick={(event) => event.stopPropagation()}>
               <div className="bd-drawer-heading">
                 <div className="bd-brand"><Image src="/branding/bargdanesh_logo_circular_cutout.png" alt="" width={100} height={100} /><span><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><small>{fa ? "BargDanesh" : "برگ دانش"}</small></span></div>
@@ -120,8 +139,9 @@ export function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
                 <button type="button" className="bd-drawer-theme" onClick={toggleTheme}>{theme === "light" ? copy.darkMode : copy.lightMode}</button>
               </div>
             </aside>
-          </div>}
-        </header>
+          </div>,
+          document.body,
+        )}
         <div id="main-content">{children}</div>
         <nav className="bd-bottom-nav" aria-label={fa ? "پیمایش موبایل" : "Mobile bottom navigation"}>
           {mobileItems.map((item) => <Link href={item.href} key={item.href} aria-current={pathname === item.href ? "page" : undefined}>
