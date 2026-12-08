@@ -23,7 +23,7 @@ class User(AbstractUser):
 
     @property
     def is_library_staff(self):
-        return self.role in {self.Role.SUPER_ADMIN, self.Role.ADMIN, self.Role.EDITOR, self.Role.MODERATOR}
+        return self.is_superuser or self.role in {self.Role.SUPER_ADMIN, self.Role.ADMIN, self.Role.EDITOR, self.Role.MODERATOR}
 
     def clean(self):
         if self.is_suspended and self.is_active:
