@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Vazirmatn:wght@400;500;600;700&display=swap');
 
 :root { --ink: #1a1a1a; --muted: #626963; --paper: #f7f3ea; --sand: #efe9dc; --line: #d9d2c4; --accent: #c9a24b; --deep: #0c3b2e; --font-display: "Fraunces"; --font-persian: "Vazirmatn"; --font-body: Arial, sans-serif; color-scheme: light; }
 [data-theme="dark"] { --ink: #f1eee6; --muted: #b7c1ba; --paper: #071f18; --sand: #122e25; --line: #315044; --accent: #d6b766; --deep: #0c3b2e; color-scheme: dark; }
@@ -142,7 +143,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 
 
 /* BargDanesh reference design — shared shell and homepage */
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Vazirmatn:wght@400;500;600;700&display=swap');
 
 :root {
   --emerald: #0c3b2e;
