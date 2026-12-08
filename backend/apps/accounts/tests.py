@@ -32,6 +32,20 @@ class AuthenticationApiTests(TestCase):
     def test_profile_rejects_anonymous_requests(self):
         self.assertEqual(self.client.get(reverse("profile")).status_code, 403)
 
+    def test_django_superuser_is_exposed_as_super_admin(self):
+        user = User.objects.create_superuser(
+            username="root-admin",
+            email="root@example.com",
+            password="a-secure-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("profile"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["role"], User.Role.SUPER_ADMIN)
+        self.assertEqual(user.role, User.Role.MEMBER)
+
     def test_csrf_endpoint_returns_token_and_sets_cookie(self):
         client = Client(enforce_csrf_checks=True)
 
