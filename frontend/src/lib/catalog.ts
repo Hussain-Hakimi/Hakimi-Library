@@ -1,5 +1,5 @@
 export type Author = { name: string; slug: string };
-export type Category = { name: string; slug: string; description: string; book_count?: number };
+export type Category = { name: string; name_fa?: string; name_en?: string; slug: string; description: string; book_count?: number };
 export type Book = { title: string; slug: string; authors: Author[]; categories: Category[]; language: "fa" | "en" | "other"; cover_image_url: string; publication_year: number | null; is_readable: boolean; is_downloadable: boolean; description?: string; publisher?: string; file_format?: string; file_size_bytes?: number | null; license_name?: string };
 export type PaginatedBooks = { count: number; next: string | null; previous: string | null; results: Book[] };
 
