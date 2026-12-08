@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { categoryLabel } from "@/i18n/category-label";
 import { cookies } from "next/headers";
 import { getCategories } from "@/lib/catalog";
 
 export default async function CategoriesPage() {
   const categories = await getCategories();
   const en = (await cookies()).get("hakimi-library-locale")?.value === "en";
-  const label = (category: { name: string; name_en?: string; name_fa?: string }) => (en ? category.name_en : category.name_fa) || category.name;
+  const label = (category: { name: string; name_en?: string; name_fa?: string }) => categoryLabel(category, en ? "en" : "fa");
   const description = (category: { description: string; description_en?: string; description_fa?: string }) => (en ? category.description_en : category.description_fa) || category.description;
   return (
     <section className="categories-page container">
