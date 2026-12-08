@@ -145,6 +145,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 /* BargDanesh reference design — shared shell and homepage */
 
 :root {
+  /* Exact light-theme tokens from the supplied BargDanesh reference. */
+  --ink: #1a1a1a;
+  --muted: #5a635e;
+  --line: #e4dccb;
+  --header: #f7f3ea;
+  --cream: #f7f3ea;
   --emerald: #0c3b2e;
   --emerald-deep: #082a21;
   --leaf: #1e7a4c;
@@ -168,6 +174,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   --emerald: #0c3b2e;
   --emerald-deep: #071f18;
   --leaf: #2fa86b;
+  --ink: #f7f3ea;
+  --muted: #b8c6be;
+  --line: #1e4a38;
+  --header: #071f18;
+  --cream: #071f18;
   --leaf-soft: #122e25;
   --gold: #c9a24b;
   --gold-soft: #1a332a;
