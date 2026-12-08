@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { categoryLabel } from "@/i18n/category-label";
 import { cookies } from "next/headers";
 import { getArticleCategories, getArticles } from "@/lib/articles";
 
@@ -10,7 +11,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => Boolean(value)) as [string, string][]).toString();
   const [articles, categories] = await Promise.all([getArticles(query), getArticleCategories()]);
   const categoryName = (category: { name: string; name_en?: string; name_fa?: string }) =>
-    (en ? category.name_en : category.name_fa) || category.name;
+    categoryLabel(category, en ? "en" : "fa");
 
   return (
     <section className="articles-page container">
