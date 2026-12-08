@@ -90,7 +90,14 @@ export default function AdminPage() {
             <thead><tr><th>{en ? "User" : "کاربر"}</th><th>{en ? "Role" : "نقش"}</th><th>{en ? "Article publishing" : "انتشار مقاله"}</th><th>{en ? "Account status" : "وضعیت حساب"}</th></tr></thead>
             <tbody>{users.map((item) => <tr key={item.id}>
               <td>{item.username}<small>{item.email}</small></td>
-              <td>{roleLabel[item.role] ?? item.role}</td>
+              <td>{user.role === "super_admin" && item.role !== "super_admin" ? (
+                <select aria-label={en ? `Role for ${item.username}` : `نقش ${item.username}`} value={item.role} onChange={(event) => updateUser(item.id, { role: event.target.value })}>
+                  <option value="member">{en ? "Member" : "عضو"}</option>
+                  <option value="editor">{en ? "Editor" : "ویراستار"}</option>
+                  <option value="moderator">{en ? "Moderator" : "ناظر"}</option>
+                  <option value="admin">{en ? "Administrator" : "مدیر"}</option>
+                </select>
+              ) : roleLabel[item.role] ?? item.role}</td>
               <td>{item.role === "editor" ? <label className="permission-toggle"><input type="checkbox" checked={item.can_publish_articles} onChange={(event) => updateUser(item.id, { can_publish_articles: event.target.checked })} /><span>{en ? "Can publish" : "اجازهٔ انتشار"}</span></label> : "—"}</td>
               <td><button type="button" onClick={() => updateUser(item.id, { is_suspended: !item.is_suspended })}>{item.is_suspended ? (en ? "Reactivate" : "فعال‌سازی") : (en ? "Suspend" : "تعلیق")}</button></td>
             </tr>)}</tbody>
