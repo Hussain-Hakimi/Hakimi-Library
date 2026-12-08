@@ -8,8 +8,12 @@ from uuid import uuid4
 
 class ArticleCategory(models.Model):
     name = models.CharField(max_length=120, unique=True)
+    name_en = models.CharField(max_length=120, blank=True)
+    name_fa = models.CharField(max_length=120, blank=True)
     slug = models.SlugField(max_length=140, unique=True)
     description = models.TextField(blank=True)
+    description_en = models.TextField(blank=True)
+    description_fa = models.TextField(blank=True)
 
     class Meta:
         ordering = ("name",)
