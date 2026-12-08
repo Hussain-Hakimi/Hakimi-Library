@@ -1,5 +1,6 @@
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
 from rest_framework.decorators import api_view,permission_classes
 from rest_framework.response import Response
 from apps.accounts.models import User
@@ -40,7 +41,7 @@ def admin_categories(request):
             name=name,
             name_en=str(request.data.get("name_en", "")).strip(),
             name_fa=str(request.data.get("name_fa", "")).strip(),
-            slug=str(request.data.get("slug", "")).strip(),
+            slug=str(request.data.get("slug", "")).strip() or slugify(name, allow_unicode=True),
             description=str(request.data.get("description", "")),
             description_en=str(request.data.get("description_en", "")),
             description_fa=str(request.data.get("description_fa", "")),
