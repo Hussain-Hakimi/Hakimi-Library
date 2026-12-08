@@ -225,6 +225,11 @@ def article_category_list(request):
 @api_view(["GET", "POST", "PATCH", "DELETE"])
 @permission_classes([IsEditorOrAdministrator])
 def admin_article_category_list(request):
+    if request.method != "GET" and not (
+        request.user.is_superuser or request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}
+    ):
+        return Response({"detail": "Only administrators can manage article categories."}, status=403)
+
     if request.method == "GET":
         categories = ArticleCategory.objects.annotate(
             article_count=Count("articles", filter=Q(articles__status=Article.Status.PUBLISHED))
