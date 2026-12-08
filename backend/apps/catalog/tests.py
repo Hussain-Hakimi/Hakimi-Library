@@ -123,3 +123,71 @@ class AdminUserManagementTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(root.role, User.Role.MEMBER)
+
+
+class AdminCategoryManagementTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="category-admin",
+            password="a-secure-password",
+            role=User.Role.ADMIN,
+        )
+        self.category = Category.objects.create(
+            name="Science",
+            name_fa="دانش",
+            name_en="Science",
+        )
+        self.client.force_login(self.admin)
+
+    def test_admin_can_create_bilingual_category(self):
+        response = self.client.post(
+            reverse("admin-categories"),
+            {
+                "name": "Psychology",
+                "name_fa": "روان‌شناسی",
+                "name_en": "Psychology",
+                "description": "The study of mind and behavior.",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["name_fa"], "روان‌شناسی")
+        self.assertEqual(response.json()["name_en"], "Psychology")
+        self.assertTrue(Category.objects.filter(slug="psychology").exists())
+
+    def test_admin_can_update_category_labels(self):
+        response = self.client.patch(
+            reverse("admin-categories"),
+            {
+                "slug": self.category.slug,
+                "name": "Science",
+                "name_fa": "علوم",
+                "name_en": "Sciences",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.category.refresh_from_db()
+        self.assertEqual(self.category.name_fa, "علوم")
+        self.assertEqual(self.category.name_en, "Sciences")
+
+    def test_admin_can_delete_unused_category(self):
+        response = self.client.delete(
+            reverse("admin-categories") + f"?slug={self.category.slug}",
+        )
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Category.objects.filter(pk=self.category.pk).exists())
+
+    def test_admin_cannot_delete_category_assigned_to_a_book(self):
+        book = Book.objects.create(title="Unpublished test book", slug="unpublished-test-book")
+        book.categories.add(self.category)
+
+        response = self.client.delete(
+            reverse("admin-categories") + f"?slug={self.category.slug}",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(Category.objects.filter(pk=self.category.pk).exists())
