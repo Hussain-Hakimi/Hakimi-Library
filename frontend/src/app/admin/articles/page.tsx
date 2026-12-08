@@ -458,8 +458,12 @@ export default function ArticleManagementPage() {
         <h2>{t("دسته‌بندی مقاله‌ها", "Article categories")}</h2>
         <p>{t("دسته‌بندی‌ها از اینجا مدیریت می‌شوند و در وب‌سایت عمومی نمایش داده می‌شوند.", "Manage article categories here. They are also available on the public website.")}</p>
         <form onSubmit={createCategory}>
-          <input name="name" required maxLength={120} placeholder={t("نام دسته‌بندی", "Category name")} />
-          <input name="description" placeholder={t("توضیحات", "Description")} />
+          <label>{t("نام اصلی", "Default name")}<input name="name" required maxLength={120} placeholder={t("نام دسته‌بندی", "Category name")} /></label>
+          <label>English name<input name="name_en" required maxLength={120} /></label>
+          <label>{t("نام فارسی", "Persian name")}<input name="name_fa" required maxLength={120} dir="rtl" /></label>
+          <label>{t("توضیحات اصلی", "Default description")}<input name="description" /></label>
+          <label>English description<input name="description_en" /></label>
+          <label>{t("توضیح فارسی", "Persian description")}<input name="description_fa" dir="rtl" /></label>
           <button className="button secondary">{t("افزودن دسته‌بندی", "Add category")}</button>
         </form>
         <div className="category-chips">{categories.map((category) => <span key={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</span>)}</div>
