@@ -126,7 +126,7 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
           <div className="bd-drawer-backdrop" onClick={() => setOpen(false)}>
             <aside id="bd-mobile-drawer" className="bd-drawer" role="dialog" aria-modal="true" aria-label={fa ? "منوی اصلی" : "Main menu"} onClick={(event) => event.stopPropagation()}>
               <div className="bd-drawer-heading">
-                <div className="bd-brand"><Image src="/branding/bargdanesh_logo_circular_cutout.png" alt="" width={100} height={100} /><span><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><small>{fa ? "BargDanesh" : "برگ دانش"}</small></span></div>
+                <div className="bd-brand"><Image src="/branding/bargdanesh_logo_circular_cutout.png" alt="" width={100} height={100} /><span><strong>{fa ? "برگ دانش" : "BargDanesh"}</strong><small>{fa ? "BargDanesh" : "Each leaf, a world of knowledge"}</small></span></div>
                 <button type="button" className="bd-drawer-close" onClick={() => setOpen(false)} aria-label={fa ? "بستن منو" : "Close menu"}>×</button>
               </div>
               <nav className="bd-drawer-nav" aria-label="Mobile navigation">
