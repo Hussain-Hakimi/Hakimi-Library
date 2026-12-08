@@ -139,10 +139,10 @@ export default function CategoryManagementPage() {
             <input required maxLength={120} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
           </label>
           <label>English name
-            <input maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} />
+            <input required maxLength={120} value={draft.name_en} onChange={(event) => setDraft({ ...draft, name_en: event.target.value })} />
           </label>
           <label>Persian name
-            <input maxLength={120} dir="rtl" value={draft.name_fa} onChange={(event) => setDraft({ ...draft, name_fa: event.target.value })} />
+            <input required maxLength={120} dir="rtl" value={draft.name_fa} onChange={(event) => setDraft({ ...draft, name_fa: event.target.value })} />
           </label>
           <label>{en ? "Slug (optional)" : "شناسه (اختیاری)"}
             <input maxLength={140} value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} placeholder={en ? "Generated if empty" : "در صورت خالی بودن خودکار ساخته می‌شود"} />
