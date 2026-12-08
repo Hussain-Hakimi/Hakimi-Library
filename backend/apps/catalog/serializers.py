@@ -13,7 +13,7 @@ class CategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Category
-        fields = ("name", "name_en", "name_fa", "slug", "description", "description_en", "description_fa", "book_count")
+        fields = ("id", "name", "name_en", "name_fa", "slug", "description", "description_en", "description_fa", "book_count")
 
 
 class BookListSerializer(serializers.ModelSerializer):
