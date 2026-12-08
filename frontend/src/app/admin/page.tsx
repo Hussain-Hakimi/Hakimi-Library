@@ -32,7 +32,7 @@ export default function AdminPage() {
   useEffect(() => {
     currentUser()
       .then((user) => {
-        if (!["super_admin", "admin", "editor", "moderator"].includes(user.role)) {
+        if (!["super_admin", "admin", "editor"].includes(user.role)) {
           throw new Error("Not permitted");
         }
         return Promise.all([
