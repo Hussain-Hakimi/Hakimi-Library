@@ -25,10 +25,12 @@ export function RichTextEditor({ content, onChange, onUploadImage, disabled = fa
   const activeEditor = editor;
   if (!activeEditor) return <div className="editor-loading">{en ? "Loading editor…" : "در حال بارگذاری ویرایشگر…"}</div>;
   async function insertImage(file: File) {
+    if (!activeEditor) return;
     const verified = await onUploadImage(file);
     activeEditor.chain().focus().insertContent({ type: "image", attrs: { src: verified.url, alt: file.name, media_id: verified.public_id } }).run();
   }
   function setLink() {
+    if (!activeEditor) return;
     const href = window.prompt(en ? "Enter a link URL" : "نشانی پیوند را وارد کنید");
     if (href) activeEditor.chain().focus().setLink({ href }).run();
   }
