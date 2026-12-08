@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import { ArticleContent } from "@/components/articles/article-content";
 import { getArticle, getArticles } from "@/lib/articles";
 
@@ -35,6 +36,8 @@ export default async function ArticleDetailPage({ params }: Props) {
   const article = await getArticle(slug);
   if (!article) notFound();
 
+  const en = (await cookies()).get("hakimi-library-locale")?.value === "en";
+  const categoryName = (category: { name: string; name_en?: string; name_fa?: string }) => (en ? category.name_en : category.name_fa) || category.name;
   const [relatedResponse] = await Promise.all([
     getArticles(`category=${encodeURIComponent(article.category.slug)}&page_size=4`),
   ]);
@@ -42,7 +45,7 @@ export default async function ArticleDetailPage({ params }: Props) {
   const wordCount = countWords(article.content);
   const readingTime = Math.max(1, Math.ceil(wordCount / 220));
   const publishedDate = article.published_at
-    ? new Date(article.published_at).toLocaleDateString("en")
+    ? new Date(article.published_at).toLocaleDateString(en ? "en" : "fa-IR")
     : null;
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const articleUrl = new URL(`/articles/${article.slug}`, siteUrl).toString();
@@ -69,13 +72,13 @@ export default async function ArticleDetailPage({ params }: Props) {
         }}
       />
       <header>
-        <p className="eyebrow">{article.category.name}</p>
+        <p className="eyebrow">{categoryName(article.category)}</p>
         <h1>{article.title}</h1>
         {article.excerpt ? <p className="article-lead">{article.excerpt}</p> : null}
         <div className="article-byline">
           {article.author ? <span>{article.author}</span> : null}
           {publishedDate ? <time>{publishedDate}</time> : null}
-          <span>{readingTime} min read</span>
+          <span>{en ? `${readingTime} min read` : `${readingTime} دقیقه مطالعه`}</span>
         </div>
       </header>
       {article.cover_image_url ? (
@@ -90,17 +93,17 @@ export default async function ArticleDetailPage({ params }: Props) {
         <ArticleContent content={article.content} />
       </div>
       {article.tags.length > 0 && (
-        <div className="article-tags" aria-label="Article tags">
+        <div className="article-tags" aria-label={en ? "Article tags" : "برچسب‌های مقاله"}>
           {article.tags.map((tag) => <span key={tag.slug}>{tag.name}</span>)}
         </div>
       )}
       {related.length > 0 && (
         <section className="related-articles">
-          <h2>Related articles</h2>
+          <h2>{en ? "Related articles" : "مقاله‌های مرتبط"}</h2>
           <div className="related-article-grid">
             {related.map((item) => (
               <a key={item.slug} href={`/articles/${item.slug}`}>
-                <span>{item.category.name}</span>
+                <span>{categoryName(item.category)}</span>
                 <strong>{item.title}</strong>
                 {item.excerpt && <small>{item.excerpt}</small>}
               </a>
