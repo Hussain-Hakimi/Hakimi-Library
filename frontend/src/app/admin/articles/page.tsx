@@ -9,6 +9,7 @@ import { ArticleContent } from "@/components/articles/article-content";
 import { RichTextEditor } from "@/components/articles/rich-text-editor";
 import { api, currentUser } from "@/lib/auth";
 import type { User } from "@/lib/auth";
+import { useLocale } from "@/i18n/locale-context";
 import type { Article, ArticleCategory, PaginatedArticles } from "@/lib/articles";
 
 type ArticleDraft = Article & { cover_media_id?: string | null };
@@ -26,6 +27,8 @@ const EMPTY_CONTENT: JSONContent = {
 
 export default function ArticleManagementPage() {
   const router = useRouter();
+  const en = useLocale() === "en";
+  const t = (fa: string, english: string) => en ? english : fa;
   const [user, setUser] = useState<User | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
   const [categories, setCategories] = useState<ArticleCategory[]>([]);
@@ -93,7 +96,7 @@ export default function ArticleManagementPage() {
       setPreview(false);
       setMessage("");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not load article.");
+      setMessage(error instanceof Error ? error.message : t("بارگذاری مقاله انجام نشد.", "Could not load article."));
     } finally {
       setBusy(false);
     }
@@ -103,7 +106,7 @@ export default function ArticleManagementPage() {
     event?.preventDefault();
     if (!article) return null;
     if (!article.title.trim() || !article.category?.slug) {
-      setMessage("Enter a title and select a category before saving.");
+      setMessage(t("پیش از ذخیره، عنوان و دسته‌بندی را انتخاب کنید.", "Enter a title and select a category before saving."));
       return null;
     }
     setBusy(true);
@@ -133,10 +136,10 @@ export default function ArticleManagementPage() {
           });
       setArticle(saved);
       await loadArticles();
-      setMessage("Draft saved.");
+      setMessage(t("پیش‌نویس ذخیره شد.", "Draft saved."));
       return saved;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not save draft.");
+      setMessage(error instanceof Error ? error.message : t("ذخیرهٔ پیش‌نویس انجام نشد.", "Could not save draft."));
       return null;
     } finally {
       setBusy(false);
@@ -144,15 +147,15 @@ export default function ArticleManagementPage() {
   }
 
   async function uploadMedia(file: File, purpose: "cover" | "inline") {
-    if (!article) throw new Error("Create or save the draft before adding images.");
+    if (!article) throw new Error(t("پیش از افزودن تصویر، پیش‌نویس را ایجاد یا ذخیره کنید.", "Create or save the draft before adding images."));
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      throw new Error("Choose a JPEG, PNG, or WebP image.");
+      throw new Error(t("یک تصویر JPEG، PNG یا WebP انتخاب کنید.", "Choose a JPEG, PNG, or WebP image."));
     }
     if (file.size < 1 || file.size > 10 * 1024 * 1024) {
-      throw new Error("Images must be 10 MB or smaller.");
+      throw new Error(t("حجم تصویر باید حداکثر ۱۰ مگابایت باشد.", "Images must be 10 MB or smaller."));
     }
     const saved = article.id ? article : await saveDraft();
-    if (!saved?.id) throw new Error("Save the article draft before uploading images.");
+    if (!saved?.id) throw new Error(t("پیش از بارگذاری تصویر، پیش‌نویس مقاله را ذخیره کنید.", "Save the article draft before uploading images."));
     const ticket = await api<UploadTicket>("/admin/articles/media/upload/", {
       method: "POST",
       body: JSON.stringify({
@@ -168,7 +171,7 @@ export default function ArticleManagementPage() {
       headers: { "Content-Type": file.type },
       body: file,
     });
-    if (!uploaded.ok) throw new Error("The image could not be uploaded to private storage.");
+    if (!uploaded.ok) throw new Error(t("بارگذاری تصویر در فضای خصوصی انجام نشد.", "The image could not be uploaded to private storage."));
     const verified = await api<VerifiedMedia>(
       `/admin/articles/media/${ticket.public_id}/verify/`,
       { method: "POST" },
@@ -179,10 +182,10 @@ export default function ArticleManagementPage() {
   async function uploadInlineImage(file: File) {
     try {
       const media = await uploadMedia(file, "inline");
-      setMessage("Image uploaded and verified.");
+      setMessage(t("تصویر بارگذاری و تأیید شد.", "Image uploaded and verified."));
       return { public_id: media.public_id, url: media.url };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Image upload failed.";
+      const message = error instanceof Error ? error.message : t("بارگذاری تصویر ناموفق بود.", "Image upload failed.");
       setMessage(message);
       throw error;
     }
@@ -201,9 +204,9 @@ export default function ArticleManagementPage() {
             }
           : current,
       );
-      setMessage("Cover uploaded and verified. Save the draft to attach it.");
+      setMessage(t("تصویر جلد بارگذاری و تأیید شد. برای پیوست کردن آن پیش‌نویس را ذخیره کنید.", "Cover uploaded and verified. Save the draft to attach it."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Cover upload failed.");
+      setMessage(error instanceof Error ? error.message : t("بارگذاری جلد ناموفق بود.", "Cover upload failed."));
     }
   }
 
@@ -218,9 +221,9 @@ export default function ArticleManagementPage() {
       );
       setArticle(published);
       await loadArticles();
-      setMessage("Article published.");
+      setMessage(t("مقاله منتشر شد.", "Article published."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not publish article.");
+      setMessage(error instanceof Error ? error.message : t("انتشار مقاله انجام نشد.", "Could not publish article."));
     } finally {
       setBusy(false);
     }
@@ -236,24 +239,24 @@ export default function ArticleManagementPage() {
       );
       setArticle(updated);
       await loadArticles();
-      setMessage("Article unpublished.");
+      setMessage(t("مقاله از حالت انتشار خارج شد.", "Article unpublished."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not unpublish article.");
+      setMessage(error instanceof Error ? error.message : t("لغو انتشار مقاله انجام نشد.", "Could not unpublish article."));
     } finally {
       setBusy(false);
     }
   }
 
   async function removeArticle() {
-    if (!article?.id || !window.confirm("Delete this article permanently?")) return;
+    if (!article?.id || !window.confirm(t("این مقاله برای همیشه حذف شود؟", "Delete this article permanently?"))) return;
     setBusy(true);
     try {
       await api(`/admin/articles/${article.id}/`, { method: "DELETE" });
       setArticle(null);
       await loadArticles();
-      setMessage("Article deleted.");
+      setMessage(t("مقاله حذف شد.", "Article deleted."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not delete article.");
+      setMessage(error instanceof Error ? error.message : t("حذف مقاله انجام نشد.", "Could not delete article."));
     } finally {
       setBusy(false);
     }
@@ -273,9 +276,9 @@ export default function ArticleManagementPage() {
         current ? { ...current, category } : current,
       );
       form.reset();
-      setMessage("Category created.");
+      setMessage(t("دسته‌بندی ایجاد شد.", "Category created."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not create category.");
+      setMessage(error instanceof Error ? error.message : t("ایجاد دسته‌بندی انجام نشد.", "Could not create category."));
     }
   }
 
@@ -303,7 +306,7 @@ export default function ArticleManagementPage() {
       </div>
       {message && <p className="form-message" role="status">{message}</p>}
       <div className="article-admin-layout">
-        <aside className="article-admin-list" aria-label="Articles">
+        <aside className="article-admin-list" aria-label=t("مقاله‌ها", "Articles")>
           <h2>All articles</h2>
           {articles.length ? articles.map((item) => (
             <button
@@ -321,7 +324,7 @@ export default function ArticleManagementPage() {
         {article && (
           <form className="article-editor-form" onSubmit={saveDraft}>
             <div className="article-editor-heading">
-              <h2>{article.id ? "Edit article" : "Create article"}</h2>
+              <h2>{article.id ? t("ویرایش مقاله", "Edit article") : t("ایجاد مقاله", "Create article")}</h2>
               <span className={`status-pill status-${article.status}`}>{article.status}</span>
             </div>
             <label>Title
@@ -336,7 +339,7 @@ export default function ArticleManagementPage() {
               <input
                 value={article.slug}
                 onChange={(event) => setArticle({ ...article, slug: event.target.value })}
-                placeholder="Generated from the title"
+                placeholder=t("از عنوان ساخته می‌شود", "Generated from the title")
               />
             </label>
             <label>Excerpt
@@ -367,7 +370,7 @@ export default function ArticleManagementPage() {
                   })}
                 >
                   <option value="">Select category</option>
-                  {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
+                  {categories.map((category) => <option key={category.slug} value={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</option>)}
                 </select>
               </label>
             </div>
@@ -394,13 +397,13 @@ export default function ArticleManagementPage() {
             </label>
             {article.cover_image_url && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="article-cover-preview" src={article.cover_image_url} alt="Current cover" />
+              <img className="article-cover-preview" src={article.cover_image_url} alt=t("تصویر جلد فعلی", "Current cover") />
             )}
             <section className="editor-section">
               <div className="editor-section-title">
                 <h3>Article content</h3>
                 <button type="button" onClick={() => setPreview(!preview)}>
-                  {preview ? "Continue editing" : "Preview"}
+                  {preview ? t("ادامهٔ ویرایش", "Continue editing") : t("پیش‌نمایش", "Preview")}
                 </button>
               </div>
               {preview ? (
@@ -455,11 +458,11 @@ export default function ArticleManagementPage() {
         <h2>Article categories</h2>
         <p>Categories are managed here and are only shown publicly when they contain published articles.</p>
         <form onSubmit={createCategory}>
-          <input name="name" required maxLength={120} placeholder="Category name" />
-          <input name="description" placeholder="Description" />
+          <input name="name" required maxLength={120} placeholder=t("نام دسته‌بندی", "Category name") />
+          <input name="description" placeholder=t("توضیحات", "Description") />
           <button className="button secondary">Add category</button>
         </form>
-        <div className="category-chips">{categories.map((category) => <span key={category.slug}>{category.name}</span>)}</div>
+        <div className="category-chips">{categories.map((category) => <span key={category.slug}>{(en ? category.name_en : category.name_fa) || category.name}</span>)}</div>
       </section>
     </section>
   );
