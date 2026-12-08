@@ -210,7 +210,6 @@ def article_detail(request, slug):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
-@cache_page(300)
 def article_category_list(request):
     categories = (
         ArticleCategory.objects.annotate(
