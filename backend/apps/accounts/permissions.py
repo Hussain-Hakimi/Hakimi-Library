@@ -31,6 +31,6 @@ class CanPublishArticles(HasLibraryRole):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        if request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}:
+        if request.user.is_superuser or request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}:
             return True
         return bool(request.user.can_publish_articles)
