@@ -51,7 +51,7 @@ const copy = {
   en: {
     nav: ["Library", "Books", "Articles", "Categories", "About"],
     join: "Join Library", badge: "LIBRARY • BOOKS • IDEAS",
-    hero: "Each leaf,|a world of knowledge", heroSub: "هر برگ، یک جهان دانش",
+    hero: "Each leaf,|a world of knowledge", heroSub: "Knowledge, leaf by leaf.",
     heroPara: "Books, reading, psychology, economics, computer science and literature. One new book and one new idea every week.",
     explore: "Explore the Library", readArticles: "Read Articles",
     curated: "Thoughtfully selected", oneIdea: "One idea a day", pace: "Read at your pace",
@@ -134,7 +134,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
             <Image src="/branding/bargdanesh_logo_v2_cutout.png" alt="برگ دانش — BargDanesh" className="bd-stacked-logo" width={1920} height={1280} priority />
             <div className="bd-gold-rule" />
             <div className="bd-logo-caption">
-              <div><strong>{fa ? "دانش، برگ به برگ" : "Knowledge, leaf by leaf."}</strong><span>{fa ? "Knowledge, leaf by leaf." : "هر برگ، یک جهان دانش"}</span></div>
+              <div><strong>{fa ? "دانش، برگ به برگ" : "Knowledge, leaf by leaf."}</strong><span>{fa ? "Knowledge, leaf by leaf." : "Each leaf, a world of knowledge."}</span></div>
               <span className="bd-leaf-mark" aria-hidden="true">✧</span>
             </div>
           </div>
