@@ -131,7 +131,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
           <div className="bd-logo-card">
             <div className="bd-est"><span />{fa ? "برای خوانندگان کنجکاو" : "EST. FOR CURIOUS READERS"}</div>
             {/* The stacked logo is the exact v2 asset used in the supplied reference HTML. */}
-            <Image src="/branding/bargdanesh_logo_v2_cutout.png" alt="برگ دانش — BargDanesh" className="bd-stacked-logo" width={1920} height={1280} priority />
+            <Image src="/branding/bargdanesh_logo_v2_cutout.png" alt="BargDanesh — Each leaf, a world of knowledge" className="bd-stacked-logo" width={1920} height={1280} priority />
             <div className="bd-gold-rule" />
             <div className="bd-logo-caption">
               <div><strong>{fa ? "دانش، برگ به برگ" : "Knowledge, leaf by leaf."}</strong><span>{fa ? "Knowledge, leaf by leaf." : "Each leaf, a world of knowledge."}</span></div>
@@ -182,9 +182,9 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
                 {book.cover_image_url ? <Image src={book.cover_image_url} alt="" width={600} height={800} unoptimized /> : <span className="bd-book-cover-placeholder">{book.title.slice(0, 1)}</span>}
                 <span className="bd-book-cover-meta">{book.categories[0]?.name || (fa ? "برگ دانش" : "BargDanesh")}</span>
               </Link>
-              <div className="bd-book-info"><p className="bd-book-category">{book.language === "fa" ? "دری / فارسی" : book.language === "en" ? "English" : "Other"}</p>
+              <div className="bd-book-info"><p className="bd-book-category">{book.language === "fa" ? (fa ? "دری / فارسی" : "Persian / Dari") : book.language === "en" ? "English" : (fa ? "سایر" : "Other")}</p>
                 <h3><Link href={`/books/${book.slug}`}>{book.title}</Link></h3>
-                <p className="bd-book-author">{book.authors.map((author) => author.name).join("، ")}</p>
+                <p className="bd-book-author">{book.authors.map((author) => author.name).join(fa ? "، " : ", ")}</p>
                 {book.description && <p className="bd-book-description">{book.description}</p>}
                 <Link href={`/books/${book.slug}`} className="bd-text-link">{t.readBook}<span aria-hidden="true">↗</span></Link>
               </div>
