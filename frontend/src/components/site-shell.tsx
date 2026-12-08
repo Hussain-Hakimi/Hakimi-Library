@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { labels, type Locale } from "@/i18n/content";
 import { LocaleContext } from "@/i18n/locale-context";
 
@@ -19,7 +19,6 @@ type Theme = "light" | "dark";
 function getStoredLocale(): Locale {
   return window.localStorage.getItem(LOCALE_KEY) === "en" ? "en" : "fa";
 }
-function getServerLocale(): Locale { return "fa"; }
 function getStoredTheme(): Theme {
   return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
 }
@@ -36,6 +35,7 @@ function subscribe(eventName: string, onChange: () => void) {
 
 export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ children: ReactNode; initialLocale?: Locale }>) {
   const pathname = usePathname();
+  const router = useRouter();
   const locale = useSyncExternalStore(
     (onChange) => subscribe(LOCALE_CHANGE_EVENT, onChange),
     getStoredLocale,
@@ -73,9 +73,12 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
   }, [open]);
 
   const toggleLocale = (next: Locale) => {
+    if (next === locale) return;
     window.localStorage.setItem(LOCALE_KEY, next);
     document.cookie = `${LOCALE_KEY}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
+    // Refresh Server Components so their text follows the newly selected locale.
+    router.refresh();
   };
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
