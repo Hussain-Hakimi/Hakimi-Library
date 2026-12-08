@@ -22,7 +22,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
         <label><span>{en ? "Language" : "زبان"}</span><select name="language" defaultValue={params.language}><option value="">{en ? "All languages" : "همهٔ زبان‌ها"}</option><option value="fa">{en ? "Persian / Dari" : "دری / فارسی"}</option><option value="en">English</option></select></label>
         <button className="button primary">{en ? "Apply" : "اعمال"}</button>
       </form>
-      {articles ? articles.results.length ? (
+      {articles ? (articles.results.length ? (
         <div className="article-grid">
           {articles.results.map(article => (
             <Link className="article-card" key={article.slug} href={`/articles/${article.slug}`}>
@@ -34,7 +34,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
           ))}
         </div>
       ) : <div className="catalog-empty"><h2>{en ? "No articles yet" : "هنوز مقاله‌ای منتشر نشده است"}</h2><p>{en ? "Published articles will appear here." : "مقاله‌های منتشرشده در اینجا نمایش داده می‌شوند."}</p></div>
-      ) : <div className="catalog-empty"><h2>{en ? "Articles are temporarily unavailable" : "مقاله‌ها موقتاً در دسترس نیستند"}</h2><p>{en ? "Please try again shortly." : "لطفاً کمی بعد دوباره تلاش کنید."}</p></div>}
+      ) : <div className="catalog-empty"><h2>{en ? "Articles are temporarily unavailable" : "مقاله‌ها موقتاً در دسترس نیستند"}</h2><p>{en ? "Please try again shortly." : "لطفاً کمی بعد دوباره تلاش کنید."}</p></div>)}
     </section>
   );
 }
