@@ -78,13 +78,13 @@ def admin_users(request):
     user=get_object_or_404(User,pk=request.data.get("id")); allowed={"is_suspended","role","can_publish_articles"}; changes={key:value for key,value in request.data.items() if key in allowed}
     if "is_suspended" in changes and not isinstance(changes["is_suspended"], bool):
         return Response({"detail":"is_suspended must be a boolean."},status=400)
-    if user.is_superuser and changes.get("is_suspended") is True:
+    if (user.is_superuser or user.role == User.Role.SUPER_ADMIN) and changes.get("is_suspended") is True:
         return Response({"detail":"Django superuser accounts cannot be suspended through this endpoint."},status=400)
     if "can_publish_articles" in changes and not isinstance(changes["can_publish_articles"], bool):
         return Response({"detail":"can_publish_articles must be a boolean."},status=400)
     if "can_publish_articles" in changes and user.role != User.Role.EDITOR:
         return Response({"detail":"Publishing permission can only be assigned to editors."},status=400)
-    if "role" in changes and user.is_superuser:
+    if "role" in changes and (user.is_superuser or user.role == User.Role.SUPER_ADMIN):
         return Response({"detail":"Django superuser accounts cannot be demoted through this endpoint."},status=400)
     if "role" in changes and changes["role"] not in User.Role.values:
         return Response({"detail":"Invalid user role."},status=400)
