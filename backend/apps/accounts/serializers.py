@@ -6,6 +6,8 @@ from .models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
+    role = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = (
@@ -18,6 +20,14 @@ class UserSerializer(serializers.ModelSerializer):
             "can_publish_articles",
         )
         read_only_fields = ("id", "username", "role", "can_publish_articles")
+
+    def get_role(self, user):
+        # Django's createsuperuser sets is_superuser, but the custom library
+        # role still defaults to "member". Normalize the API role so the
+        # frontend and staff permissions agree without rewriting database data.
+        if user.is_superuser:
+            return User.Role.SUPER_ADMIN
+        return user.role
 
 
 class RegisterSerializer(serializers.ModelSerializer):
