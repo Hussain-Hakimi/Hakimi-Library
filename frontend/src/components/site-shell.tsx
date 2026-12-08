@@ -55,7 +55,13 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
     document.documentElement.lang = locale;
     document.documentElement.dir = direction;
     document.documentElement.dataset.theme = theme;
-  }, [locale, direction, theme]);
+    const localeCookie = document.cookie.split("; ").find((item) => item.startsWith(`${LOCALE_KEY}=`))?.split("=")[1];
+    if (localeCookie !== locale) {
+      document.cookie = `${LOCALE_KEY}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
+      // Sync the server-rendered page with a locale saved before cookie persistence existed.
+      router.refresh();
+    }
+  }, [locale, direction, theme, router]);
 
   // Lock background scrolling while the mobile drawer is open and support Escape.
   useEffect(() => {
