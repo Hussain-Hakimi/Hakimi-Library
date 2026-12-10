@@ -24,8 +24,10 @@ export default function AdminPage() {
     let active = true;
     async function loadDashboard() {
       setError("");
+      let profileLoaded = false;
       try {
         const current = await currentUser();
+        profileLoaded = true;
         if (!["super_admin", "admin", "editor"].includes(current.role)) {
           setError(en ? "This account does not have dashboard access. Sign in with an administrator or editor account." : "این حساب به داشبورد دسترسی ندارد. با حساب مدیر یا ویراستار وارد شوید.");
           return;
@@ -45,7 +47,7 @@ export default function AdminPage() {
         setUsers(userList);
       } catch (reason) {
         if (!active) return;
-        if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403) && !user) {
+        if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403) && !profileLoaded) {
           router.replace("/login");
           return;
         }
