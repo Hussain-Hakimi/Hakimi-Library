@@ -98,10 +98,6 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
     };
   }, [open]);
 
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
   const toggleLocale = (next: Locale) => {
     if (next === locale) return;
     window.localStorage.setItem(LOCALE_KEY, next);

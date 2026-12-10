@@ -1,5 +1,5 @@
 "use client";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError, api } from "@/lib/auth";
 import { useLocale } from "@/i18n/locale-context";
@@ -7,7 +7,6 @@ import { useLocale } from "@/i18n/locale-context";
 export function FavoriteButton({ slug }: Readonly<{ slug: string }>) {
   const en = useLocale() === "en";
   const router = useRouter();
-  const pathname = usePathname();
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
   const [loginRequired, setLoginRequired] = useState(false);
@@ -18,5 +17,5 @@ export function FavoriteButton({ slug }: Readonly<{ slug: string }>) {
       else { setLoginRequired(false); setMessage(reason instanceof Error ? reason.message : (en ? "Could not add book." : "افزودن کتاب انجام نشد.")); }
     }
   }
-  return <div className="favorite-action"><button type="button" onClick={save} className="button secondary" disabled={saved}>{saved ? (en ? "Saved" : "ذخیره شد") : (en ? "Add to library" : "افزودن به کتابخانه")}</button>{message && (loginRequired ? <button className="login-prompt" onClick={() => router.push("/login?next=" + encodeURIComponent(pathname || "/library"))}>{message}</button> : <p className="form-error" role="alert">{message}</p>)}</div>;
+  return <div className="favorite-action"><button type="button" onClick={save} className="button secondary" disabled={saved}>{saved ? (en ? "Saved" : "ذخیره شد") : (en ? "Add to library" : "افزودن به کتابخانه")}</button>{message && (loginRequired ? <button className="login-prompt" onClick={() => router.push("/login")}>{message}</button> : <p className="form-error" role="alert">{message}</p>)}</div>;
 }

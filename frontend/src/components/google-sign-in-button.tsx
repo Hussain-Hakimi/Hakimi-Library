@@ -13,20 +13,23 @@ type GoogleButtonOptions = {
   width?: number;
   logo_alignment?: "left" | "center";
 };
+type GoogleIdConfiguration = {
+  client_id: string;
+  callback: (...args: [GoogleCredentialResponse]) => void;
+  context?: "signin" | "signup" | "use";
+  cancel_on_tap_outside?: boolean;
+};
+type GoogleIdentityApi = {
+  initialize: (...args: [GoogleIdConfiguration]) => void;
+  renderButton: (...args: [HTMLElement, GoogleButtonOptions]) => void;
+};
 
 declare global {
+  // eslint-disable-next-line no-unused-vars
   interface Window {
     google?: {
       accounts: {
-        id: {
-          initialize: (config: {
-            client_id: string;
-            callback: (response: GoogleCredentialResponse) => void;
-            context?: "signin" | "signup" | "use";
-            cancel_on_tap_outside?: boolean;
-          }) => void;
-          renderButton: (parent: HTMLElement, options: GoogleButtonOptions) => void;
-        };
+        id: GoogleIdentityApi;
       };
     };
   }
@@ -53,7 +56,7 @@ export function GoogleSignInButton({ onCredential, text = "continue_with" }: Pro
     containerRef.current.replaceChildren();
     window.google.accounts.id.initialize({
       client_id: clientId,
-      callback: (response) => callbackRef.current(response.credential),
+      callback: (...args) => callbackRef.current(args[0].credential),
       context: text === "signup_with" ? "signup" : "signin",
       cancel_on_tap_outside: true,
     });
