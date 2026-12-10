@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { labels, type Locale } from "@/i18n/content";
 import { LocaleContext } from "@/i18n/locale-context";
+import { currentUser, type User } from "@/lib/auth";
 
 const LOCALE_KEY = "hakimi-library-locale";
 const LOCALE_CHANGE_EVENT = "hakimi-library-locale-change";
@@ -47,9 +48,18 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
     getServerTheme,
   );
   const [open, setOpen] = useState(false);
+  const [signedInUser, setSignedInUser] = useState<User | null>(null);
   const copy = labels[locale];
   const fa = locale === "fa";
   const direction = fa ? "rtl" : "ltr";
+
+  useEffect(() => {
+    let active = true;
+    currentUser().then((user) => { if (active) setSignedInUser(user); }).catch(() => { if (active) setSignedInUser(null); });
+    return () => { active = false; };
+  }, []);
+
+  const canAccessAdmin = Boolean(signedInUser && ["super_admin", "admin", "editor"].includes(signedInUser.role));
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -118,6 +128,7 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
             </Link>
             <nav className="bd-desktop-nav" aria-label="Primary navigation">
               {links.map((link) => <Link href={link.href} key={link.href}>{link.label}</Link>)}
+              {canAccessAdmin && <Link href="/admin">{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
             </nav>
             <div className="bd-header-actions">
               <div className="bd-locale-switch" role="group" aria-label={fa ? "زبان" : "Language"}>
@@ -142,6 +153,7 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
                 <Link href="/" onClick={() => setOpen(false)}>{fa ? "خانه" : "Home"}</Link>
                 {links.map((link) => <Link href={link.href} key={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}
                 <Link href="/account" onClick={() => setOpen(false)}>{copy.account}</Link>
+                {canAccessAdmin && <Link href="/admin" onClick={() => setOpen(false)}>{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
               </nav>
               <div className="bd-drawer-settings">
                 <p>{fa ? "تنظیمات" : "SETTINGS"}</p>
