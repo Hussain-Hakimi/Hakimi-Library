@@ -17,6 +17,9 @@ class User(AbstractUser):
         default=False,
         help_text="Allow this editor or administrator to publish and unpublish articles.",
     )
+    # Google subject is the stable provider identity. Email is deliberately not
+    # used as the identity key because email addresses can change or collide.
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True, editable=False)
 
     class Meta:
         indexes = [models.Index(fields=("role", "is_active"), name="account_role_active_idx")]

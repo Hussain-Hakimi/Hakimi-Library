@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { JoinLibraryLink } from "@/components/join-library-link";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useLocale } from "@/i18n/locale-context";
@@ -234,7 +235,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
       </section>
 
       <section id="newsletter" className="bd-container bd-join-section">
-        <div className="bd-join-card"><span className="bd-join-icon" aria-hidden="true">✧</span><h2>{t.newsletterTitle}</h2><p>{t.newsletterPara}</p><Link href="/register" className="bd-button bd-button-primary">{t.register}<span aria-hidden="true">↗</span></Link></div>
+        <div className="bd-join-card"><span className="bd-join-icon" aria-hidden="true">✧</span><h2>{t.newsletterTitle}</h2><p>{t.newsletterPara}</p><JoinLibraryLink signedOutLabel={t.register} signedInLabel={fa ? "رفتن به کتابخانهٔ من" : "Open my library"} className="bd-button bd-button-primary" /></div>
       </section>
 
       <footer id="about" className="bd-footer">

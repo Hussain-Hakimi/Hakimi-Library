@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.test import Client, TestCase
 from django.urls import reverse
 from .models import User
@@ -129,3 +131,178 @@ class AuthenticationApiTests(TestCase):
         accepted = client.post(reverse("logout"), HTTP_X_CSRFTOKEN=token)
 
         self.assertEqual(accepted.status_code, 204)
+
+
+class GoogleAuthenticationApiTests(TestCase):
+    @patch("apps.accounts.views.verify_google_credential")
+    def test_google_registration_creates_a_member_and_session(self, verify):
+        verify.return_value = {
+            "sub": "google-reader-001",
+            "email": "google.reader@example.com",
+            "email_verified": True,
+            "given_name": "Google",
+            "family_name": "Reader",
+        }
+
+        response = self.client.post(
+            reverse("google-login"),
+            {"credential": "mock-google-token"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        user = User.objects.get(google_sub="google-reader-001")
+        self.assertEqual(user.role, User.Role.MEMBER)
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(user.email, "google.reader@example.com")
+        self.assertEqual(self.client.get(reverse("profile")).status_code, 200)
+
+    @patch("apps.accounts.views.verify_google_credential")
+    def test_google_login_does_not_auto_link_an_existing_email(self, verify):
+        existing = User.objects.create_user(
+            username="existing-reader",
+            email="reader@example.com",
+            password="a-secure-password",
+        )
+        verify.return_value = {
+            "sub": "google-existing-001",
+            "email": "reader@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            reverse("google-login"),
+            {"credential": "mock-google-token"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        existing.refresh_from_db()
+        self.assertIsNone(existing.google_sub)
+
+    @patch("apps.accounts.views.verify_google_credential")
+    def test_google_login_authenticates_an_already_linked_account(self, verify):
+        user = User.objects.create_user(
+            username="linked-reader",
+            email="linked@example.com",
+            password="a-secure-password",
+            google_sub="google-linked-001",
+        )
+        verify.return_value = {
+            "sub": "google-linked-001",
+            "email": "linked@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            reverse("google-login"),
+            {"credential": "mock-google-token"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["username"], user.username)
+        self.assertTrue(response.json()["google_linked"])
+        self.assertEqual(self.client.get(reverse("profile")).status_code, 200)
+
+    @patch("apps.accounts.views.verify_google_credential")
+    def test_google_login_rejects_suspended_accounts(self, verify):
+        user = User.objects.create_user(
+            username="suspended-google",
+            email="suspended@example.com",
+            password=None,
+            is_suspended=True,
+            google_sub="google-suspended-001",
+        )
+        verify.return_value = {
+            "sub": "google-suspended-001",
+            "email": "suspended@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            reverse("google-login"),
+            {"credential": "mock-google-token"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    @patch("apps.accounts.views.verify_google_credential")
+    def test_authenticated_user_can_link_google_with_matching_verified_email(self, verify):
+        user = User.objects.create_user(
+            username="link-me",
+            email="link-me@example.com",
+            password="a-secure-password",
+        )
+        self.client.force_login(user)
+        verify.return_value = {
+            "sub": "google-link-001",
+            "email": "link-me@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            reverse("google-link"),
+            {"credential": "mock-google-token"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        user.refresh_from_db()
+        self.assertEqual(user.google_sub, "google-link-001")
+        self.assertTrue(response.json()["google_linked"])
+
+    @patch("apps.accounts.views.verify_google_credential")
+    def test_google_link_rejects_a_different_email(self, verify):
+        user = User.objects.create_user(
+            username="link-me",
+            email="account@example.com",
+            password="a-secure-password",
+        )
+        self.client.force_login(user)
+        verify.return_value = {
+            "sub": "google-other-email",
+            "email": "different@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            reverse("google-link"),
+            {"credential": "mock-google-token"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        user.refresh_from_db()
+        self.assertIsNone(user.google_sub)
+
+    @patch("apps.accounts.views.verify_google_credential")
+    def test_google_link_rejects_an_identity_linked_to_another_user(self, verify):
+        current = User.objects.create_user(
+            username="current-reader",
+            email="current@example.com",
+            password="a-secure-password",
+        )
+        User.objects.create_user(
+            username="other-reader",
+            email="other@example.com",
+            password="a-secure-password",
+            google_sub="google-already-used",
+        )
+        self.client.force_login(current)
+        verify.return_value = {
+            "sub": "google-already-used",
+            "email": "current@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            reverse("google-link"),
+            {"credential": "mock-google-token"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        current.refresh_from_db()
+        self.assertIsNone(current.google_sub)

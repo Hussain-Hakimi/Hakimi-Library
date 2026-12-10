@@ -448,3 +448,237 @@ html[dir="ltr"] body { font-family: var(--font-body), Arial, sans-serif; }
 .admin-category-form label { display: grid; gap: .35rem; }
 .admin-category-form input, .admin-category-form textarea { width: 100%; }
 @media (max-width: 640px) { .admin-category-row { align-items: flex-start; flex-direction: column; } }
+
+
+/* Account menu and Google authentication */
+.bd-signin-link {
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.bd-account-menu {
+  position: relative;
+  z-index: 30;
+}
+
+.bd-account-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid rgba(23, 107, 80, 0.22);
+  border-radius: 999px;
+  cursor: pointer;
+  list-style: none;
+  color: inherit;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.bd-account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bd-account-avatar {
+  display: inline-grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #176b50;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.bd-account-chevron {
+  opacity: 0.7;
+}
+
+.bd-account-dropdown {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  inset-inline-end: 0;
+  display: grid;
+  gap: 0.25rem;
+  width: min(270px, calc(100vw - 2rem));
+  padding: 0.7rem;
+  border: 1px solid rgba(23, 107, 80, 0.18);
+  border-radius: 16px;
+  background: var(--card, #fff);
+  color: var(--foreground, #17251f);
+  box-shadow: 0 16px 45px rgba(15, 35, 27, 0.18);
+}
+
+.bd-account-identity {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem 0.6rem 0.75rem;
+  border-bottom: 1px solid rgba(23, 107, 80, 0.14);
+  margin-bottom: 0.25rem;
+}
+
+.bd-account-identity small {
+  opacity: 0.68;
+  overflow-wrap: anywhere;
+}
+
+.bd-account-dropdown > a,
+.bd-account-dropdown > button,
+.bd-drawer-account > a,
+.bd-drawer-account > button {
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.7rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bd-account-dropdown > a:hover,
+.bd-account-dropdown > button:hover,
+.bd-drawer-account > a:hover,
+.bd-drawer-account > button:hover {
+  background: rgba(23, 107, 80, 0.08);
+}
+
+.bd-account-dropdown > button,
+.bd-drawer-account > button {
+  color: #a33b32;
+}
+
+.bd-account-dropdown > p,
+.bd-drawer-account > p {
+  margin: 0.25rem 0;
+  color: #a33b32;
+  font-size: 0.8rem;
+}
+
+.bd-drawer-account {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.8rem 0;
+  padding: 0.7rem;
+  border: 1px solid rgba(23, 107, 80, 0.18);
+  border-radius: 14px;
+}
+
+.bd-drawer-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.25rem 0.35rem 0.7rem;
+  border-bottom: 1px solid rgba(23, 107, 80, 0.14);
+  margin-bottom: 0.2rem;
+}
+
+.bd-drawer-account-identity > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.bd-drawer-account-identity small {
+  opacity: 0.68;
+  overflow-wrap: anywhere;
+}
+
+.google-signin-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0.25rem 0 0.9rem;
+}
+
+.google-signin-button {
+  display: flex;
+  justify-content: center;
+  width: min(100%, 320px);
+  min-height: 44px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0.6rem 0 1rem;
+  color: var(--muted-foreground, #69756f);
+  font-size: 0.8rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: rgba(100, 120, 110, 0.25);
+}
+
+.account-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.account-provider-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem;
+  margin: 1.2rem 0;
+  border: 1px solid rgba(23, 107, 80, 0.18);
+  border-radius: 16px;
+  background: rgba(23, 107, 80, 0.035);
+}
+
+.account-provider-panel h2 {
+  margin: 0 0 0.35rem;
+}
+
+.account-provider-panel p {
+  margin: 0;
+  opacity: 0.78;
+}
+
+.account-connected {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(23, 107, 80, 0.1);
+  color: #176b50;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.account-password-note {
+  padding: 1rem;
+  border: 1px solid rgba(100, 120, 110, 0.2);
+  border-radius: 14px;
+}
+
+.account-password-note p {
+  opacity: 0.75;
+}
+
+@media (max-width: 760px) {
+  .bd-account-menu,
+  .bd-header-actions > .bd-signin-link {
+    display: none;
+  }
+}

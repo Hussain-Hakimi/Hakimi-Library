@@ -7,11 +7,19 @@ from .models import User
 
 class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
+    google_linked = serializers.SerializerMethodField()
+    has_password = serializers.SerializerMethodField()
 
     def get_role(self, user):
         # Django createsuperuser sets is_superuser, while the custom role field
         # retains its default value. Expose the effective administrator role.
         return User.Role.SUPER_ADMIN if user.is_superuser else user.role
+
+    def get_google_linked(self, user):
+        return bool(user.google_sub)
+
+    def get_has_password(self, user):
+        return user.has_usable_password()
 
     class Meta:
         model = User
@@ -23,8 +31,10 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "role",
             "can_publish_articles",
+            "google_linked",
+            "has_password",
         )
-        read_only_fields = ("id", "username", "role", "can_publish_articles")
+        read_only_fields = ("id", "username", "role", "can_publish_articles", "google_linked", "has_password")
 
 
 class RegisterSerializer(serializers.ModelSerializer):
