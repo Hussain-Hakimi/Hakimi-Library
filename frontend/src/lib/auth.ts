@@ -6,7 +6,17 @@ export type User = {
   last_name: string;
   role: string;
   can_publish_articles?: boolean;
+  google_linked: boolean;
+  has_password: boolean;
 };
+
+export const AUTH_STATE_CHANGE_EVENT = "bargdanesh-auth-state-change";
+
+export function notifyAuthStateChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_STATE_CHANGE_EVENT));
+  }
+}
 
 const API_BASE = "/api";
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -32,7 +42,7 @@ function isEnglishInterface(): boolean {
 }
 
 async function getCsrfToken(): Promise<string> {
-  const response = await fetch(`${API_BASE}/csrf/`, {
+  const response = await fetch(API_BASE + "/csrf/", {
     method: "GET",
     credentials: "same-origin",
     cache: "no-store",
@@ -56,7 +66,6 @@ async function getCsrfToken(): Promise<string> {
 
 /**
  * Sends requests through the same-origin Next.js proxy.
- *
  * The CSRF endpoint returns the masked token in JSON, so browser code never
  * needs to read a cookie belonging to the backend service.
  */
@@ -64,7 +73,7 @@ export async function api<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const normalizedPath = path.startsWith("/") ? path : "/" + path;
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
 
@@ -81,7 +90,7 @@ export async function api<T>(
     headers.set("X-CSRFToken", await getCsrfToken());
   }
 
-  const response = await fetch(`${API_BASE}${normalizedPath}`, {
+  const response = await fetch(API_BASE + normalizedPath, {
     ...init,
     method,
     credentials: "same-origin",

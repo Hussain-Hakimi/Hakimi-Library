@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { labels, type Locale } from "@/i18n/content";
 import { LocaleContext } from "@/i18n/locale-context";
-import { currentUser, type User } from "@/lib/auth";
+import { api, AUTH_STATE_CHANGE_EVENT, currentUser, notifyAuthStateChanged, type User } from "@/lib/auth";
 
 const LOCALE_KEY = "hakimi-library-locale";
 const LOCALE_CHANGE_EVENT = "hakimi-library-locale-change";
@@ -49,31 +49,41 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
   );
   const [open, setOpen] = useState(false);
   const [signedInUser, setSignedInUser] = useState<User | null>(null);
+  const [accountError, setAccountError] = useState("");
   const copy = labels[locale];
   const fa = locale === "fa";
   const direction = fa ? "rtl" : "ltr";
 
   useEffect(() => {
     let active = true;
-    currentUser().then((user) => { if (active) setSignedInUser(user); }).catch(() => { if (active) setSignedInUser(null); });
-    return () => { active = false; };
+    const refreshUser = () => {
+      currentUser()
+        .then((user) => { if (active) setSignedInUser(user); })
+        .catch(() => { if (active) setSignedInUser(null); });
+    };
+    refreshUser();
+    window.addEventListener(AUTH_STATE_CHANGE_EVENT, refreshUser);
+    return () => {
+      active = false;
+      window.removeEventListener(AUTH_STATE_CHANGE_EVENT, refreshUser);
+    };
   }, []);
 
   const canAccessAdmin = Boolean(signedInUser && ["super_admin", "admin", "editor"].includes(signedInUser.role));
+  const accountName = signedInUser?.first_name || signedInUser?.username || (fa ? "حساب من" : "My account");
+  const accountInitial = (accountName.trim()[0] || "B").toLocaleUpperCase();
 
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = direction;
     document.documentElement.dataset.theme = theme;
-    const localeCookie = document.cookie.split("; ").find((item) => item.startsWith(`${LOCALE_KEY}=`))?.split("=")[1];
+    const localeCookie = document.cookie.split("; ").find((item) => item.startsWith(LOCALE_KEY + "="))?.split("=")[1];
     if (localeCookie !== locale) {
-      document.cookie = `${LOCALE_KEY}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
-      // Sync the server-rendered page with a locale saved before cookie persistence existed.
+      document.cookie = LOCALE_KEY + "=" + locale + "; Path=/; Max-Age=31536000; SameSite=Lax";
       router.refresh();
     }
   }, [locale, direction, theme, router]);
 
-  // Lock background scrolling while the mobile drawer is open and support Escape.
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
@@ -88,12 +98,15 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
     };
   }, [open]);
 
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
   const toggleLocale = (next: Locale) => {
     if (next === locale) return;
     window.localStorage.setItem(LOCALE_KEY, next);
-    document.cookie = `${LOCALE_KEY}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    document.cookie = LOCALE_KEY + "=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax";
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
-    // Refresh Server Components so their text follows the newly selected locale.
     router.refresh();
   };
   const toggleTheme = () => {
@@ -101,6 +114,20 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
     window.localStorage.setItem(THEME_KEY, next);
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   };
+
+  async function signOut() {
+    setAccountError("");
+    try {
+      await api("/auth/logout/", { method: "POST" });
+      setSignedInUser(null);
+      notifyAuthStateChanged();
+      setOpen(false);
+      router.replace("/");
+      router.refresh();
+    } catch (reason) {
+      setAccountError(reason instanceof Error ? reason.message : (fa ? "خروج از حساب انجام نشد." : "Could not sign out."));
+    }
+  }
 
   const links = [
     { href: "/#library", label: copy.navigation.home === "خانه" ? "کتابخانه" : "Library" },
@@ -136,11 +163,37 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
                 <button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN</button>
               </div>
               <button className="bd-theme-toggle" type="button" onClick={toggleTheme} aria-label={theme === "light" ? copy.darkMode : copy.lightMode} aria-pressed={theme === "dark"}>{theme === "light" ? "☾" : "☀"}</button>
-              <Link className="bd-join-link" href="/register">{fa ? "عضویت" : "Join Library"}</Link>
+              {signedInUser ? (
+                <>
+                  <details className="bd-account-menu">
+                    <summary aria-label={fa ? "گزینه‌های حساب" : "Account options"}>
+                      <span className="bd-account-avatar" aria-hidden="true">{accountInitial}</span>
+                      <span className="bd-account-name">{accountName}</span>
+                      <span className="bd-account-chevron" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div className="bd-account-dropdown">
+                      <div className="bd-account-identity">
+                        <strong>{accountName}</strong>
+                        <small>{signedInUser.email || signedInUser.username}</small>
+                      </div>
+                      <Link href="/account">{fa ? "نمایهٔ من" : "My profile"}</Link>
+                      <Link href="/library">{fa ? "کتابخانهٔ من" : "My library"}</Link>
+                      {canAccessAdmin && <Link href="/admin">{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
+                      {accountError && <p role="alert">{accountError}</p>}
+                      <button type="button" onClick={signOut}>{fa ? "خروج از حساب" : "Sign out"}</button>
+                    </div>
+                  </details>
+                  <Link className="bd-join-link" href="/library">{fa ? "کتابخانهٔ من" : "My Library"}</Link>
+                </>
+              ) : (
+                <>
+                  <Link className="bd-signin-link" href="/login">{fa ? "ورود" : "Sign in"}</Link>
+                  <Link className="bd-join-link" href="/register?next=%2Flibrary">{fa ? "عضویت" : "Join Library"}</Link>
+                </>
+              )}
               <button className="bd-menu-toggle" type="button" aria-label={open ? (fa ? "بستن منو" : "Close menu") : (fa ? "باز کردن منو" : "Open menu")} aria-expanded={open} aria-controls="bd-mobile-drawer" onClick={() => setOpen((value) => !value)}>{open ? "×" : "☰"}</button>
             </div>
           </div>
-
         </header>
         {open && createPortal(
           <div className="bd-drawer-backdrop" onClick={() => setOpen(false)}>
@@ -152,9 +205,25 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
               <nav className="bd-drawer-nav" aria-label="Mobile navigation">
                 <Link href="/" onClick={() => setOpen(false)}>{fa ? "خانه" : "Home"}</Link>
                 {links.map((link) => <Link href={link.href} key={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}
-                <Link href="/account" onClick={() => setOpen(false)}>{copy.account}</Link>
-                {canAccessAdmin && <Link href="/admin" onClick={() => setOpen(false)}>{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
               </nav>
+              {signedInUser ? (
+                <div className="bd-drawer-account">
+                  <div className="bd-drawer-account-identity">
+                    <span className="bd-account-avatar" aria-hidden="true">{accountInitial}</span>
+                    <span><strong>{accountName}</strong><small>{signedInUser.email || signedInUser.username}</small></span>
+                  </div>
+                  <Link href="/account" onClick={() => setOpen(false)}>{fa ? "نمایهٔ من" : "My profile"}</Link>
+                  <Link href="/library" onClick={() => setOpen(false)}>{fa ? "کتابخانهٔ من" : "My library"}</Link>
+                  {canAccessAdmin && <Link href="/admin" onClick={() => setOpen(false)}>{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
+                  {accountError && <p role="alert">{accountError}</p>}
+                  <button type="button" onClick={signOut}>{fa ? "خروج از حساب" : "Sign out"}</button>
+                </div>
+              ) : (
+                <div className="bd-drawer-account">
+                  <Link href="/login" onClick={() => setOpen(false)}>{fa ? "ورود به حساب" : "Sign in"}</Link>
+                  <Link href="/register?next=%2Flibrary" onClick={() => setOpen(false)}>{fa ? "عضویت در کتابخانه" : "Join Library"}</Link>
+                </div>
+              )}
               <div className="bd-drawer-settings">
                 <p>{fa ? "تنظیمات" : "SETTINGS"}</p>
                 <div className="bd-drawer-languages"><button type="button" onClick={() => toggleLocale("fa")} aria-pressed={fa}>FA — Persian</button><button type="button" onClick={() => toggleLocale("en")} aria-pressed={!fa}>EN — English</button></div>
