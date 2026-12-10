@@ -15,15 +15,12 @@ type GoogleButtonOptions = {
 };
 type GoogleIdConfiguration = {
   client_id: string;
-  // eslint-disable-next-line no-unused-vars
   callback: (...args: [GoogleCredentialResponse]) => void;
   context?: "signin" | "signup" | "use";
   cancel_on_tap_outside?: boolean;
 };
 type GoogleIdentityApi = {
-  // eslint-disable-next-line no-unused-vars
   initialize: (...args: [GoogleIdConfiguration]) => void;
-  // eslint-disable-next-line no-unused-vars
   renderButton: (...args: [HTMLElement, GoogleButtonOptions]) => void;
 };
 
@@ -39,7 +36,6 @@ declare global {
 }
 
 type Props = {
-  // eslint-disable-next-line no-unused-vars
   onCredential: (credential: string) => void;
   text?: "signin_with" | "signup_with" | "continue_with";
 };

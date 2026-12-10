@@ -235,7 +235,7 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
       </section>
 
       <section id="newsletter" className="bd-container bd-join-section">
-        <div className="bd-join-card"><span className="bd-join-icon" aria-hidden="true">✧</span><h2>{t.newsletterTitle}</h2><p>{t.newsletterPara}</p><JoinLibraryLink signedOutLabel={t.register} signedInLabel={en ? "Open my library" : "رفتن به کتابخانهٔ من"} className="bd-button bd-button-primary" /></div>
+        <div className="bd-join-card"><span className="bd-join-icon" aria-hidden="true">✧</span><h2>{t.newsletterTitle}</h2><p>{t.newsletterPara}</p><JoinLibraryLink signedOutLabel={t.register} signedInLabel={fa ? "رفتن به کتابخانهٔ من" : "Open my library"} className="bd-button bd-button-primary" /></div>
       </section>
 
       <footer id="about" className="bd-footer">
