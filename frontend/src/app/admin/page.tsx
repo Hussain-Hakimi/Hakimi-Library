@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, currentUser, type User } from "@/lib/auth";
+import { api, currentUser, ApiError, type User } from "@/lib/auth";
 import { useLocale } from "@/i18n/locale-context";
 
 type Stats = { books: number; published: number; pending_rights: number; users: number };
@@ -21,23 +21,40 @@ export default function AdminPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    currentUser().then(async (current) => {
-      if (!["super_admin", "admin", "editor"].includes(current.role)) {
-        throw new Error("Not authorized");
+    let active = true;
+    async function loadDashboard() {
+      setError("");
+      try {
+        const current = await currentUser();
+        if (!["super_admin", "admin", "editor"].includes(current.role)) {
+          setError(en ? "This account does not have dashboard access. Sign in with an administrator or editor account." : "این حساب به داشبورد دسترسی ندارد. با حساب مدیر یا ویراستار وارد شوید.");
+          return;
+        }
+        if (!active) return;
+        setUser(current);
+        const [summary, bookList, userList] = await Promise.all([
+          api<Stats>("/admin/dashboard/"),
+          api<Book[]>("/admin/books/"),
+          current.role === "super_admin" || current.role === "admin"
+            ? api<AdminUser[]>("/admin/users/")
+            : Promise.resolve([]),
+        ]);
+        if (!active) return;
+        setStats(summary);
+        setBooks(bookList);
+        setUsers(userList);
+      } catch (reason) {
+        if (!active) return;
+        if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403) && !user) {
+          router.replace("/login");
+          return;
+        }
+        setError(reason instanceof Error ? reason.message : (en ? "The dashboard could not load." : "بارگذاری داشبورد انجام نشد."));
       }
-      setUser(current);
-      const [summary, bookList, userList] = await Promise.all([
-        api<Stats>("/admin/dashboard/"),
-        api<Book[]>("/admin/books/"),
-        current.role === "super_admin" || current.role === "admin"
-          ? api<AdminUser[]>("/admin/users/")
-          : Promise.resolve([]),
-      ]);
-      setStats(summary);
-      setBooks(bookList);
-      setUsers(userList);
-    }).catch(() => router.replace("/account"));
-  }, [router]);
+    }
+    void loadDashboard();
+    return () => { active = false; };
+  }, [router, en]);
 
   async function updateUser(id: number, changes: Partial<AdminUser>) {
     try {
@@ -49,7 +66,23 @@ export default function AdminPage() {
   }
 
   if (!user || !stats) {
-    return <section className="library-page container" aria-live="polite">{en ? "Checking administrator access…" : "در حال بررسی دسترسی مدیر…"}</section>;
+    return (
+      <section className="admin-page container" aria-live="polite">
+        <p className="eyebrow">{en ? "Administration" : "مدیریت"}</p>
+        <h1>{en ? "BargDanesh control center" : "مرکز مدیریت برگ دانش"}</h1>
+        {error ? (
+          <div className="account-panel" role="alert">
+            <div><strong>{en ? "Dashboard could not load" : "داشبورد بارگذاری نشد"}</strong><p>{error}</p></div>
+            <div className="admin-main-actions">
+              <button className="button primary" type="button" onClick={() => window.location.reload()}>{en ? "Try again" : "تلاش دوباره"}</button>
+              <Link className="button secondary" href="/account">{en ? "Account" : "حساب کاربری"}</Link>
+            </div>
+          </div>
+        ) : (
+          <p aria-live="polite">{en ? "Checking administrator access and loading dashboard…" : "در حال بررسی دسترسی مدیر و بارگذاری داشبورد…"}</p>
+        )}
+      </section>
+    );
   }
 
   const roleLabel: Record<string, string> = {
