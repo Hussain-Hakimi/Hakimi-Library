@@ -3,7 +3,6 @@ import logging
 from django.conf import settings
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.forms import PasswordResetForm
-from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
 from django.middleware.csrf import get_token
 from django.utils.text import slugify
