@@ -376,6 +376,7 @@ class SuperAdminPublishingPermissionTests(TestCase):
                 "rights_status": "permission_granted",
                 "distribution_permission": "granted",
                 "permission_source": "Signed written permission from the rights holder.",
+                "rights_evidence_url": "https://example.com/permission.pdf",
                 "rights_review_notes": "Evidence checked by Super Admin.",
             },
             content_type="application/json",
