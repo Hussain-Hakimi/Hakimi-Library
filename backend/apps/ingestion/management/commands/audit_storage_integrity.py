@@ -2,13 +2,13 @@ from django.core.management.base import BaseCommand
 
 from apps.articles.models import ArticleMedia
 from apps.articles.storage import article_object_sha256
-from apps.ingestion.models import BookFile
+from apps.ingestion.models import BookAsset, BookFile
 from apps.ingestion.storage import sha256_object
 
 
 class Command(BaseCommand):
     help = (
-        "Recalculate SHA-256 for verified PDFs and article images. "
+        "Recalculate SHA-256 for verified PDFs, book assets, and article images. "
         "Dry-run by default; --apply fills missing hashes but never overwrites mismatches."
     )
 
@@ -23,6 +23,11 @@ class Command(BaseCommand):
             (
                 "PDF",
                 BookFile.objects.filter(status=BookFile.UploadStatus.VERIFIED).iterator(),
+                sha256_object,
+            ),
+            (
+                "book asset",
+                BookAsset.objects.filter(status=BookAsset.Status.VERIFIED).iterator(),
                 sha256_object,
             ),
             (
