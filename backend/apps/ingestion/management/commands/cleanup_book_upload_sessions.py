@@ -1,4 +1,5 @@
 from botocore.exceptions import ClientError, BotoCoreError
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -34,7 +35,7 @@ class Command(BaseCommand):
                     errors += 1
                     self.stderr.write(f"Could not delete staging object for session {session.pk}.")
                     continue
-            except BotoCoreError:
+            except (BotoCoreError, ImproperlyConfigured):
                 errors += 1
                 self.stderr.write(f"Storage unavailable for session {session.pk}; it was retained.")
                 continue
