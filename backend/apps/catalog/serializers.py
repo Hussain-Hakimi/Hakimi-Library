@@ -5,7 +5,7 @@ from .models import Author, Book, Category
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
-        fields = ("name", "slug")
+        fields = ("name", "name_en", "name_fa", "slug")
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -22,9 +22,17 @@ class BookListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Book
-        fields = ("title", "slug", "authors", "categories", "language", "cover_image_url", "publication_year", "is_readable", "is_downloadable")
+        fields = (
+            "title", "title_en", "title_fa", "slug", "authors", "categories",
+            "language", "cover_image_url", "publication_year", "short_description",
+            "is_readable", "is_downloadable",
+        )
 
 
 class BookDetailSerializer(BookListSerializer):
     class Meta(BookListSerializer.Meta):
-        fields = BookListSerializer.Meta.fields + ("description", "publisher", "file_format", "file_size_bytes", "license_name")
+        fields = BookListSerializer.Meta.fields + (
+            "description", "publisher", "file_format", "file_size_bytes",
+            "license_name", "original_title", "original_language", "edition",
+            "isbn10", "isbn13", "page_count", "keywords",
+        )
