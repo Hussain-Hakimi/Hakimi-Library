@@ -149,3 +149,27 @@ def image_signature_matches(content_type: str, signature: bytes) -> bool:
     if content_type == "image/webp":
         return len(signature) >= 12 and signature.startswith(b"RIFF") and signature[8:12] == b"WEBP"
     return False
+
+
+def pdf_page_count(key: str) -> int | None:
+    """Extract a PDF page count without loading the entire object into RAM."""
+    from tempfile import SpooledTemporaryFile
+    from pypdf import PdfReader
+
+    response = client().get_object(Bucket=settings.OBJECT_STORAGE_BUCKET, Key=key)
+    body = response["Body"]
+    try:
+        with SpooledTemporaryFile(max_size=8 * 1024 * 1024, mode="w+b") as temporary:
+            for chunk in body.iter_chunks(chunk_size=1024 * 1024):
+                if chunk:
+                    temporary.write(chunk)
+            temporary.seek(0)
+            try:
+                return len(PdfReader(temporary, strict=False).pages)
+            except Exception:
+                # Some valid PDFs are encrypted or malformed enough that
+                # page-count extraction is unavailable. Upload verification
+                # must still be based on the independent PDF checksums.
+                return None
+    finally:
+        body.close()
