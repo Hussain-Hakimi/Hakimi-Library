@@ -274,24 +274,41 @@ export default function UploadManagementPage() {
       {step === 2 && <div>
         <h3>{en ? "Step 2 — Add book information" : "مرحلهٔ ۲ — افزودن اطلاعات کتاب"}</h3>
         <p>{en ? "PDF verified" : "فایل PDF تأیید شده"} · {session?.filename} · {session ? (session.size_bytes / 1024 / 1024).toFixed(1) : ""} MB</p>
-        <label>{en ? "Book title *" : "عنوان کتاب *"}<input value={title} onChange={event => setTitle(event.target.value)} maxLength={500} required /></label>
-        <label>{en ? "Author(s) * — separate names with commas" : "نویسنده یا نویسندگان * — نام‌ها را با ویرگول جدا کنید"}<input value={authors} onChange={event => setAuthors(event.target.value)} required placeholder={en ? "Author one, Author two" : "نویسندهٔ اول، نویسندهٔ دوم"} /></label>
-        <label>{en ? "Language *" : "زبان *"}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
+        <label>{en ? "English book title" : "عنوان انگلیسی کتاب"}<input value={title} onChange={event => setTitle(event.target.value)} maxLength={500} /></label>
+        <label>{en ? "Persian book title" : "عنوان فارسی کتاب"}<input value={titleFa} onChange={event => setTitleFa(event.target.value)} maxLength={500} dir="rtl" /></label>
+        <label>{en ? "Author name(s) in English" : "نام نویسنده به انگلیسی"}<input value={authors} onChange={event => setAuthors(event.target.value)} placeholder={en ? "Separate multiple authors with commas" : "نام‌ها را با ویرگول جدا کنید"} /></label>
+        <label>{en ? "Author name(s) in Persian" : "نام نویسنده به فارسی"}<input value={authorsFa} onChange={event => setAuthorsFa(event.target.value)} dir="rtl" placeholder="نام نویسنده" /></label>
+        <label>{en ? "Language *" : "زبان *"}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
         <label>{en ? "Categories" : "دسته‌بندی‌ها"}<select multiple value={categoryIds.map(String)} onChange={event => setCategoryIds(Array.from(event.target.selectedOptions, option => Number(option.value)))}>{categories.map(category => <option key={category.id} value={category.id}>{en ? (category.name_en || category.name) : (category.name_fa || category.name)}</option>)}</select></label>
+        <label>{en ? "Original title" : "عنوان اصلی"}<input value={originalTitle} onChange={event => setOriginalTitle(event.target.value)} maxLength={500} /></label>
+        <label>{en ? "Original language" : "زبان اصلی"}<select value={originalLanguage} onChange={event => setOriginalLanguage(event.target.value)}><option value="en">English</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="ar">Arabic</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
         <label>{en ? "Publication year" : "سال انتشار"}<input type="number" min="1000" max={new Date().getFullYear() + 1} value={publicationYear} onChange={event => setPublicationYear(event.target.value)} /></label>
         <label>{en ? "Publisher" : "ناشر"}<input value={publisher} onChange={event => setPublisher(event.target.value)} maxLength={255} /></label>
-        <label>{en ? "Description" : "توضیحات"}<textarea value={description} onChange={event => setDescription(event.target.value)} rows={4} maxLength={20000} /></label>
+        <label>{en ? "Edition" : "ویرایش"}<input value={edition} onChange={event => setEdition(event.target.value)} maxLength={120} /></label>
+        <label>ISBN-10<input value={isbn10} onChange={event => setIsbn10(event.target.value)} maxLength={13} /></label>
+        <label>ISBN-13<input value={isbn13} onChange={event => setIsbn13(event.target.value)} maxLength={17} /></label>
+        <label>{en ? "Number of pages (optional)" : "تعداد صفحات"}<input type="number" min="1" max="1000000" value={pageCount} onChange={event => setPageCount(event.target.value)} /></label>
+        <label>{en ? "Short description" : "توضیح کوتاه"}<textarea value={shortDescription} onChange={event => setShortDescription(event.target.value)} rows={2} maxLength={1000} /></label>
+        <label>{en ? "Full description" : "توضیحات کامل"}<textarea value={description} onChange={event => setDescription(event.target.value)} rows={4} maxLength={20000} /></label>
+        <label>{en ? "Keywords (comma-separated)" : "کلیدواژه‌ها (با ویرگول جدا شوند)"}<input value={keywords} onChange={event => setKeywords(event.target.value)} /></label>
+        <label>{en ? "PDF source" : "منبع فایل PDF"}<input value={sourceOfPdf} onChange={event => setSourceOfPdf(event.target.value)} maxLength={500} placeholder={en ? "Publisher, author, institution, or URL" : "ناشر، نویسنده، مؤسسه یا نشانی"}/></label>
+        <label>{en ? "Copyright / rights holder" : "صاحب حق نشر"}<input value={rightsHolder} onChange={event => setRightsHolder(event.target.value)} maxLength={500} /></label>
+        <label>{en ? "Distribution permission" : "وضعیت اجازه توزیع"}<select value={distributionPermission} onChange={event => setDistributionPermission(event.target.value)}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="pending">{en ? "Pending" : "در انتظار"}</option><option value="granted">{en ? "Granted" : "داده شده"}</option><option value="not_granted">{en ? "Not granted" : "داده نشده"}</option><option value="not_required">{en ? "Not required (evidence needed)" : "نیاز نیست (مدرک لازم است)"}</option></select></label>
+        <label>{en ? "Permission / licence source" : "منبع اجازه یا مجوز"}<input value={permissionSource} onChange={event => setPermissionSource(event.target.value)} maxLength={500} /></label>
+        <label>{en ? "Rights evidence URL" : "نشانی مدرک حقوق نشر"}<input type="url" value={rightsEvidenceUrl} onChange={event => setRightsEvidenceUrl(event.target.value)} placeholder="https://…" /></label>
         <label>{en ? "Cover image URL (optional)" : "نشانی تصویر جلد (اختیاری)"}<input type="url" value={coverImageUrl} onChange={event => setCoverImageUrl(event.target.value)} placeholder="https://…" /></label>
         <p>{en ? "Metadata suggestions must be checked by the administrator. The filename is not treated as verified book metadata." : "اطلاعات کتاب باید توسط مدیر بررسی شود؛ نام فایل به‌عنوان اطلاعات تأییدشده در نظر گرفته نمی‌شود."}</p>
         <button type="button" className="button secondary" disabled={saving} onClick={saveBookDraft}>{en ? "Save draft and continue later" : "ذخیرهٔ پیش‌نویس و ادامه در آینده"}</button>
-        <button type="button" disabled={saving || !title.trim() || !authors.trim()} onClick={saveBookMetadata}>{saving ? (en ? "Saving…" : "در حال ذخیره…") : (en ? "Save details and review" : "ذخیره و بازبینی")}</button>
+        <button type="button" disabled={saving || !(title.trim() || titleFa.trim()) || !(authors.trim() || authorsFa.trim())} onClick={saveBookMetadata}>{saving ? (en ? "Saving…" : "در حال ذخیره…") : (en ? "Save details and review" : "ذخیره و بازبینی")}</button>
         <button type="button" className="button secondary" onClick={() => setStep(1)}>{en ? "Back" : "بازگشت"}</button>
       </div>}
       {step === 3 && <div>
         <h3>{en ? "Step 3 — Review and finish" : "مرحلهٔ ۳ — بازبینی و ثبت نهایی"}</h3>
         <p><strong>{en ? "PDF" : "فایل PDF"}:</strong> {session?.filename} · {session?.sha256.slice(0, 16)}…</p>
-        <p><strong>{en ? "Title" : "عنوان"}:</strong> {title}</p>
-        <p><strong>{en ? "Authors" : "نویسندگان"}:</strong> {authors}</p>
+        <p><strong>{en ? "English title" : "عنوان انگلیسی"}:</strong> {title || "—"}</p>
+        <p><strong>{en ? "Persian title" : "عنوان فارسی"}:</strong> {titleFa || "—"}</p>
+        <p><strong>{en ? "Authors (English)" : "نویسندگان (انگلیسی)"}:</strong> {authors || "—"}</p>
+        <p><strong>{en ? "Authors (Persian)" : "نویسندگان (فارسی)"}:</strong> {authorsFa || "—"}</p>
         <p><strong>{en ? "Language" : "زبان"}:</strong> {language}</p>
         <p><strong>{en ? "Publication year" : "سال انتشار"}:</strong> {publicationYear || "—"}</p>
         <p><strong>{en ? "Publisher" : "ناشر"}:</strong> {publisher || "—"}</p>
@@ -305,12 +322,15 @@ export default function UploadManagementPage() {
     {["super_admin", "admin", "editor"].includes(role) && <section className="upload-panel"><h2>{en ? "1. Import metadata" : "۱. ورود اطلاعات کتاب"}</h2><p>{en ? "Required CSV columns:" : "ستون‌های لازم:"} <code>filename,title,author,language</code>.</p><input type="file" accept=".csv,text/csv" onChange={importCsv} />
       {batch && <><p>{en ? "Summary" : "خلاصه"}: {Object.entries(batch.summary).map(([status, count]) => `${status}: ${count}`).join(" · ")}</p><div className="admin-table"><table><thead><tr><th>{en ? "Row" : "ردیف"}</th><th>PDF</th><th>{en ? "Status" : "وضعیت"}</th><th>{en ? "Action" : "عمل"}</th></tr></thead><tbody>{batch.items.map(item => <tr key={item.id}><td>{item.row_number}</td><td>{item.filename}</td><td>{item.error_message || item.status}</td><td>{item.status === "ready" ? <button type="button" onClick={() => createBook(item)}>{en ? "Create book" : "ساخت کتاب"}</button> : item.book ? <label className="file-button">{en ? "Choose PDF" : "انتخاب PDF"}<input type="file" accept="application/pdf,.pdf" onChange={event => uploadPdf(event, item)} /></label> : "—"}</td></tr>)}</tbody></table></div></>}
     </section>}
-    {["super_admin", "admin", "moderator"].includes(role) && <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
+    {role === "super_admin" && <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
       {rights.length ? rights.map(book => <form key={book.id} className="rights-card" onSubmit={event => approve(event, book)}>
-        <div><strong>{book.title}</strong><p>{book.authors.join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p></div>
+        <div><strong>{book.title}</strong><p>{book.authors.map(author => en ? (author.name_en || author.name) : (author.name_fa || author.name)).join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p></div>
         <select name="rights_status" defaultValue={book.rights_status}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="public_domain">{en ? "Public domain" : "مالکیت عمومی"}</option><option value="open_access">{en ? "Open access" : "دسترسی باز"}</option><option value="creative_commons">Creative Commons</option><option value="permission_granted">{en ? "Explicit permission" : "اجازهٔ صریح"}</option><option value="restricted">{en ? "Restricted" : "محدود"}</option></select>
+        <select name="distribution_permission" defaultValue={book.distribution_permission}><option value="unknown">{en ? "Unknown permission" : "اجازه نامشخص"}</option><option value="pending">{en ? "Permission pending" : "اجازه در انتظار"}</option><option value="granted">{en ? "Permission granted" : "اجازه داده شده"}</option><option value="not_granted">{en ? "Not granted" : "اجازه داده نشده"}</option><option value="not_required">{en ? "Not required" : "نیاز نیست"}</option></select>
+        <input name="permission_source" placeholder={en ? "Licence / permission basis" : "مبنای مجوز یا اجازه"} defaultValue={book.permission_source} />
         <input name="rights_evidence_url" type="url" placeholder={en ? "Rights evidence URL" : "نشانی مدرک حقوق"} defaultValue={book.rights_evidence_url} />
-        <select name="rights_review_status" defaultValue="approved"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option></select>
+        <textarea name="rights_review_notes" placeholder={en ? "Internal review notes" : "یادداشت داخلی بررسی"} defaultValue={book.rights_review_notes} />
+        <select name="rights_review_status" defaultValue="needs_information"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option><option value="needs_information">{en ? "Needs information" : "نیازمند اطلاعات بیشتر"}</option></select>
         <button>{en ? "Save decision" : "ثبت تصمیم"}</button>
       </form>) : <p>{en ? "No books are waiting for rights review." : "موردی برای بررسی حقوق وجود ندارد."}</p>}
     </section>}
