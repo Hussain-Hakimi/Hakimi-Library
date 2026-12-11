@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -94,3 +96,46 @@ class BookUploadSession(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=("status", "expires_at"), name="book_session_expiry_idx")]
+
+
+class BookAsset(models.Model):
+    class Kind(models.TextChoices):
+        COVER = "cover", "Cover image"
+        RIGHTS_EVIDENCE = "rights_evidence", "Rights evidence"
+
+    class Status(models.TextChoices):
+        CREATED = "created", "Created"
+        UPLOADING = "uploading", "Uploading"
+        VERIFIED = "verified", "Verified"
+        FAILED = "failed", "Failed"
+
+    session = models.ForeignKey(
+        BookUploadSession, null=True, blank=True,
+        on_delete=models.CASCADE, related_name="assets",
+    )
+    book = models.ForeignKey(
+        Book, null=True, blank=True,
+        on_delete=models.CASCADE, related_name="assets",
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="uploaded_book_assets",
+    )
+    public_id = models.UUIDField(default=uuid4, unique=True, editable=False)
+    storage_key = models.CharField(max_length=700, unique=True)
+    original_filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100)
+    size_bytes = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64, blank=True, db_index=True)
+    kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.CREATED, db_index=True)
+    failure_reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=("session", "kind", "status"), name="book_asset_session_idx")]
+
+    def __str__(self):
+        return self.original_filename
