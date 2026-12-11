@@ -3,7 +3,7 @@ from django.urls import reverse
 from unittest.mock import patch
 
 from apps.accounts.models import User
-from .models import Article, ArticleCategory, ArticleMedia
+from .models import Article, ArticleCategory, ArticleMedia, PendingStorageDeletion
 
 
 class ArticleApiTests(TestCase):
@@ -301,6 +301,10 @@ class ArticleApiTests(TestCase):
                 "apps.articles.views.article_object_signature",
                 return_value=b"\x89PNG\r\n\x1a\n",
             ),
+            patch(
+                "apps.articles.views.article_object_sha256",
+                return_value="a" * 64,
+            ),
         ):
             response = self.client.post(
                 reverse(
@@ -311,6 +315,77 @@ class ArticleApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         media.refresh_from_db()
         self.assertTrue(media.verified)
+        self.assertEqual(media.sha256, "a" * 64)
+
+    def test_article_delete_queues_cover_and_inline_objects_for_storage_cleanup(self):
+        article = Article.objects.create(
+            title="Article with stored media",
+            slug="article-with-stored-media",
+            author=self.admin,
+            category=self.category,
+            cover_image_key="articles/covers/cover.png",
+        )
+        ArticleMedia.objects.create(
+            article=article,
+            uploaded_by=self.admin,
+            storage_key="articles/covers/cover.png",
+            original_filename="cover.png",
+            content_type="image/png",
+            size_bytes=8,
+            purpose=ArticleMedia.Purpose.COVER,
+            verified=True,
+        )
+        ArticleMedia.objects.create(
+            article=article,
+            uploaded_by=self.admin,
+            storage_key="articles/inline/body.png",
+            original_filename="body.png",
+            content_type="image/png",
+            size_bytes=8,
+            purpose=ArticleMedia.Purpose.INLINE,
+            verified=True,
+        )
+        self.client.force_login(self.admin)
+        response = self.client.delete(
+            reverse("admin-article-detail", kwargs={"pk": article.pk})
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Article.objects.filter(pk=article.pk).exists())
+        queued_keys = set(
+            PendingStorageDeletion.objects.values_list("storage_key", flat=True)
+        )
+        self.assertEqual(
+            queued_keys,
+            {"articles/covers/cover.png", "articles/inline/body.png"},
+        )
+
+    def test_pending_article_storage_deletions_are_removed_after_success(self):
+        pending = PendingStorageDeletion.objects.create(
+            storage_key="articles/inline/retry.png"
+        )
+        with patch("apps.articles.services.delete_article_object") as delete_object:
+            from apps.articles.services import process_pending_storage_deletions
+
+            result = process_pending_storage_deletions()
+        self.assertEqual(result, {"deleted": 1, "failed": 0})
+        delete_object.assert_called_once_with("articles/inline/retry.png")
+        self.assertFalse(PendingStorageDeletion.objects.filter(pk=pending.pk).exists())
+
+    def test_pending_article_storage_deletion_remains_queued_after_failure(self):
+        pending = PendingStorageDeletion.objects.create(
+            storage_key="articles/inline/retry-failure.png"
+        )
+        with patch(
+            "apps.articles.services.delete_article_object",
+            side_effect=RuntimeError("storage temporarily unavailable"),
+        ):
+            from apps.articles.services import process_pending_storage_deletions
+
+            result = process_pending_storage_deletions()
+        self.assertEqual(result, {"deleted": 0, "failed": 1})
+        pending.refresh_from_db()
+        self.assertEqual(pending.attempts, 1)
+        self.assertIn("storage temporarily unavailable", pending.last_error)
 
     def test_media_verification_rejects_mismatched_magic_bytes(self):
         article = Article.objects.create(
