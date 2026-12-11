@@ -12,7 +12,7 @@ from django.utils.text import slugify
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from apps.accounts.permissions import IsEditorOrAdministrator, IsModeratorOrAdministrator
+from apps.accounts.permissions import IsAdministrator, IsEditorOrAdministrator, IsModeratorOrAdministrator
 from apps.audit.models import AuditLog
 from apps.catalog.models import Author, Book, Category
 from .models import BookFile, BookUploadSession, BulkImport, BulkImportItem
