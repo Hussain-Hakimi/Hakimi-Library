@@ -500,3 +500,61 @@ class BookAssetUploadTests(TestCase):
         )
         self.assertEqual(bad_type.status_code, 400)
         self.assertEqual(too_large.status_code, 400)
+
+
+class BookAssetCleanupTests(TestCase):
+    def test_expired_upload_session_cleanup_deletes_staged_assets_and_pdf(self):
+        from .models import BookAsset, BookUploadSession
+        admin = User.objects.create_user(
+            username="cleanup-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        session = BookUploadSession.objects.create(
+            created_by=admin,
+            storage_key="book-staging/expired/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            expires_at=timezone.now() - timedelta(days=1),
+        )
+        BookAsset.objects.create(
+            session=session,
+            uploaded_by=admin,
+            storage_key="book-assets/covers/expired/cover.png",
+            original_filename="cover.png",
+            content_type="image/png",
+            size_bytes=8,
+            kind=BookAsset.Kind.COVER,
+        )
+        with patch("apps.ingestion.management.commands.cleanup_book_upload_sessions.delete_object") as delete:
+            call_command("cleanup_book_upload_sessions", "--apply", stdout=StringIO())
+        self.assertEqual(delete.call_count, 2)
+        self.assertFalse(BookUploadSession.objects.filter(pk=session.pk).exists())
+        self.assertFalse(BookAsset.objects.filter(session=session).exists())
+
+    def test_deleting_a_book_queues_its_asset_for_durable_storage_cleanup(self):
+        from apps.articles.models import PendingStorageDeletion
+        from .models import BookAsset
+        book = Book.objects.create(title="Book with cover", slug="book-with-cover")
+        key = "book-assets/covers/delete-test/cover.png"
+        BookAsset.objects.create(
+            book=book,
+            uploaded_by=User.objects.create_user(
+                username="asset-owner", password="a-secure-password", role=User.Role.ADMIN
+            ),
+            storage_key=key,
+            original_filename="cover.png",
+            content_type="image/png",
+            size_bytes=8,
+            kind=BookAsset.Kind.COVER,
+            status=BookAsset.Status.VERIFIED,
+        )
+        book.delete()
+        self.assertTrue(PendingStorageDeletion.objects.filter(storage_key=key).exists())
+
+    def test_durable_deletion_worker_accepts_book_asset_namespace(self):
+        from apps.articles.models import PendingStorageDeletion
+        key = "book-assets/rights-evidence/cleanup/permission.pdf"
+        item = PendingStorageDeletion.objects.create(storage_key=key)
+        with patch("apps.articles.services.delete_media_object") as delete:
+            call_command("process_storage_deletions", stdout=StringIO())
+        delete.assert_called_once_with(key)
+        self.assertFalse(PendingStorageDeletion.objects.filter(pk=item.pk).exists())
