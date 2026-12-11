@@ -510,14 +510,15 @@ def update_unpublished_book_metadata(request, pk):
 
     def names_list(value):
         if isinstance(value, str):
-            return [item.strip() for item in value.replace("،", ",").split(",") if item.strip()]
+            return [item.strip() for item in value.replace("،", ",").split(",")] if value.strip() else []
         if isinstance(value, list) and all(isinstance(item, str) for item in value):
-            return [item.strip() for item in value if item.strip()]
+            return [item.strip() for item in value]
         raise ValueError("Author names must be comma-separated text or a list.")
 
     try:
-        authors_en = names_list(request.data.get("authors_en", [a.name_en or a.name for a in book.authors.all()]))
-        authors_fa = names_list(request.data.get("authors_fa", [a.name_fa for a in book.authors.all() if a.name_fa]))
+        existing_authors = list(book.authors.all())
+        authors_en = names_list(request.data.get("authors_en", [a.name_en or "" for a in existing_authors]))
+        authors_fa = names_list(request.data.get("authors_fa", [a.name_fa or "" for a in existing_authors]))
         category_ids = request.data.get("category_ids", list(book.categories.values_list("id", flat=True)))
         if not isinstance(category_ids, list) or any(not str(value).isdigit() for value in category_ids):
             raise ValueError("Choose valid categories.")
@@ -544,6 +545,8 @@ def update_unpublished_book_metadata(request, pk):
     author_count = max(len(authors_en), len(authors_fa))
     if not author_count or author_count > 20 or any(len(name) > 255 for name in authors_en + authors_fa):
         return Response({"detail": "Add between 1 and 20 valid authors."}, status=400)
+    if not any((authors_en[index] if index < len(authors_en) else "") or (authors_fa[index] if index < len(authors_fa) else "") for index in range(author_count)):
+        return Response({"detail": "At least one author name is required."}, status=400)
 
     def text_value(field, limit):
         return str(request.data.get(field, getattr(book, field, ""))).strip()[:limit]
