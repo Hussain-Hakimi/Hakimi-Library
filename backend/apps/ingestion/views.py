@@ -1007,6 +1007,8 @@ def rights_review(request):
             Book.DistributionPermission.NOT_REQUIRED,
         }:
             return Response({"detail": "Approval requires distribution permission to be granted or explicitly not required."}, status=400)
+        if rights_status == Book.RightsStatus.PERMISSION_GRANTED and distribution_permission != Book.DistributionPermission.GRANTED:
+            return Response({"detail": "Explicit rights-holder permission must be recorded as granted."}, status=400)
         has_verified_evidence_file = book.assets.filter(
             kind=BookAsset.Kind.RIGHTS_EVIDENCE,
             status=BookAsset.Status.VERIFIED,
