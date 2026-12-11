@@ -9,3 +9,4 @@ gunicorn>=23.0,<24.0
 python-dotenv>=1.0,<2.0
 google-auth>=2.38,<3.0
 requests>=2.32,<3.0
+pypdf>=5.0,<7.0
