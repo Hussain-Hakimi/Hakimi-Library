@@ -196,8 +196,6 @@ def save_book_upload_metadata(request, pk):
             name_fa = authors_fa[index].strip() if index < len(authors_fa) else ""
         else:
             return Response({"detail": "Each author must be a name or a bilingual author object."}, status=400)
-        name_en = name_en or (legacy_name if not name_fa else "")
-        name_fa = name_fa or (legacy_name if not name_en else "")
         canonical = legacy_name or name_en or name_fa
         if not canonical:
             continue
@@ -358,9 +356,12 @@ def finalize_book_upload_session(request, pk):
             name = entry["name"]
             name_en = entry["name_en"]
             name_fa = entry["name_fa"]
-            existing = Author.objects.filter(
-                Q(name__iexact=name) | Q(name_en__iexact=name_en) | Q(name_fa__iexact=name_fa)
-            ).exclude(name_en="", name_fa="").first() if (name_en or name_fa) else Author.objects.filter(name__iexact=name).first()
+            author_match = Q(name__iexact=name)
+            if name_en:
+                author_match |= Q(name_en__iexact=name_en)
+            if name_fa:
+                author_match |= Q(name_fa__iexact=name_fa)
+            existing = Author.objects.filter(author_match).first()
             if existing:
                 author = existing
                 changed = []
