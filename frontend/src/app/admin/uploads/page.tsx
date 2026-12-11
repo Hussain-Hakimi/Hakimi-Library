@@ -11,7 +11,7 @@ type BookAssetUpload = { public_id: string; kind: "cover" | "rights_evidence"; f
 type UploadSession = { id: number; filename: string; size_bytes: number; status: string; metadata: Record<string, unknown>; failure_reason: string; expires_at: string; book_id: number | null; sha256: string; assets?: BookAssetUpload[] };
 type Category = { id: number; name: string; name_en: string; name_fa: string };
 type Duplicate = { id: number; title: string };
-type RightsBook = { id: number; title: string; title_en: string; title_fa: string; authors: { name: string; name_en: string; name_fa: string }[]; rights_status: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; rights_review_notes: string; evidence_files: { public_id: string; filename: string; content_type: string; size_bytes: number; sha256: string; download_url: string }[]; has_verified_file: boolean };
+type RightsBook = { id: number; title: string; title_en: string; title_fa: string; authors: { name: string; name_en: string; name_fa: string }[]; rights_status: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; rights_review_notes: string; license_name: string; evidence_files: { public_id: string; filename: string; content_type: string; size_bytes: number; sha256: string; download_url: string }[]; has_verified_file: boolean };
 type AdminBook = { id: number; title: string; title_en: string; title_fa: string; is_published: boolean; is_readable: boolean; is_downloadable: boolean; rights_review_status: string; rights_status: string; distribution_permission: string; has_verified_file: boolean };
 
 export default function UploadManagementPage() {
@@ -50,6 +50,7 @@ export default function UploadManagementPage() {
   const [distributionPermission, setDistributionPermission] = useState("unknown");
   const [permissionSource, setPermissionSource] = useState("");
   const [rightsEvidenceUrl, setRightsEvidenceUrl] = useState("");
+  const [licenseName, setLicenseName] = useState("");
   const [coverAsset, setCoverAsset] = useState<BookAssetUpload | null>(null);
   const [rightsEvidenceAssets, setRightsEvidenceAssets] = useState<BookAssetUpload[]>([]);
   const [assetUploading, setAssetUploading] = useState(false);
@@ -93,6 +94,7 @@ export default function UploadManagementPage() {
           setDistributionPermission(String(meta.distribution_permission || "unknown"));
           setPermissionSource(String(meta.permission_source || ""));
           setRightsEvidenceUrl(String(meta.rights_evidence_url || ""));
+          setLicenseName(String(meta.license_name || ""));
         }).catch(() => window.localStorage.removeItem("bargdanesh-book-upload-session"));
       }
       const rightsRequest = user.role === "super_admin" ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
@@ -121,7 +123,7 @@ export default function UploadManagementPage() {
       keywords: keywords.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean),
       cover_image_url: coverImageUrl, source_of_pdf: sourceOfPdf, rights_holder: rightsHolder,
       distribution_permission: distributionPermission, permission_source: permissionSource,
-      rights_evidence_url: rightsEvidenceUrl,
+      rights_evidence_url: rightsEvidenceUrl, license_name: licenseName,
     };
   }
   async function uploadFirstPdf(event: ChangeEvent<HTMLInputElement>) {
@@ -290,6 +292,7 @@ export default function UploadManagementPage() {
         rights_status: form.get("rights_status"),
         distribution_permission: form.get("distribution_permission"),
         permission_source: form.get("permission_source"),
+        license_name: form.get("license_name"),
         rights_evidence_url: form.get("rights_evidence_url"),
         rights_review_notes: form.get("rights_review_notes"),
       }) });
@@ -362,6 +365,7 @@ export default function UploadManagementPage() {
         <label>{en ? "PDF source" : "منبع فایل PDF"}<input value={sourceOfPdf} onChange={event => setSourceOfPdf(event.target.value)} maxLength={500} placeholder={en ? "Publisher, author, institution, or URL" : "ناشر، نویسنده، مؤسسه یا نشانی"}/></label>
         <label>{en ? "Copyright / rights holder" : "صاحب حق نشر"}<input value={rightsHolder} onChange={event => setRightsHolder(event.target.value)} maxLength={500} /></label>
         <label>{en ? "Distribution permission" : "وضعیت اجازه توزیع"}<select value={distributionPermission} onChange={event => setDistributionPermission(event.target.value)}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="pending">{en ? "Pending" : "در انتظار"}</option><option value="granted">{en ? "Granted" : "داده شده"}</option><option value="not_granted">{en ? "Not granted" : "داده نشده"}</option><option value="not_required">{en ? "Not required (evidence needed)" : "نیاز نیست (مدرک لازم است)"}</option></select></label>
+        <label>{en ? "Licence name (e.g. CC BY 4.0)" : "نام مجوز (مثلاً CC BY 4.0)"}<input value={licenseName} onChange={event => setLicenseName(event.target.value)} maxLength={255} /></label>
         <label>{en ? "Permission / licence source" : "منبع اجازه یا مجوز"}<input value={permissionSource} onChange={event => setPermissionSource(event.target.value)} maxLength={500} /></label>
         <label>{en ? "Rights evidence URL" : "نشانی مدرک حقوق نشر"}<input type="url" value={rightsEvidenceUrl} onChange={event => setRightsEvidenceUrl(event.target.value)} placeholder="https://…" /></label>
         <label>{en ? "Upload cover image (JPG, PNG, WebP · max 10 MB)" : "بارگذاری تصویر جلد (JPG، PNG، WebP · حداکثر ۱۰ مگابایت)"}
@@ -403,7 +407,8 @@ export default function UploadManagementPage() {
         <div><strong>{book.title}</strong><p>{book.authors.map(author => en ? (author.name_en || author.name) : (author.name_fa || author.name)).join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p>{book.evidence_files?.map(file => <p key={file.public_id}><a href={file.download_url}>{file.filename}</a> · {(file.size_bytes / 1024).toFixed(0)} KB</p>)}</div>
         <select name="rights_status" defaultValue={book.rights_status}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="public_domain">{en ? "Public domain" : "مالکیت عمومی"}</option><option value="open_access">{en ? "Open access" : "دسترسی باز"}</option><option value="creative_commons">Creative Commons</option><option value="permission_granted">{en ? "Explicit permission" : "اجازهٔ صریح"}</option><option value="restricted">{en ? "Restricted" : "محدود"}</option></select>
         <select name="distribution_permission" defaultValue={book.distribution_permission}><option value="unknown">{en ? "Unknown permission" : "اجازه نامشخص"}</option><option value="pending">{en ? "Permission pending" : "اجازه در انتظار"}</option><option value="granted">{en ? "Permission granted" : "اجازه داده شده"}</option><option value="not_granted">{en ? "Not granted" : "اجازه داده نشده"}</option><option value="not_required">{en ? "Not required" : "نیاز نیست"}</option></select>
-        <input name="permission_source" placeholder={en ? "Licence / permission basis" : "مبنای مجوز یا اجازه"} defaultValue={book.permission_source} />
+        <input name="license_name" placeholder={en ? "Licence name (e.g. CC BY 4.0)" : "نام مجوز"} defaultValue={book.license_name} />
+        <input name="permission_source" placeholder={en ? "Licence / permission source" : "منبع مجوز یا اجازه"} defaultValue={book.permission_source} />
         <input name="rights_evidence_url" type="url" placeholder={en ? "Rights evidence URL" : "نشانی مدرک حقوق"} defaultValue={book.rights_evidence_url} />
         <textarea name="rights_review_notes" placeholder={en ? "Internal review notes" : "یادداشت داخلی بررسی"} defaultValue={book.rights_review_notes} />
         <select name="rights_review_status" defaultValue="needs_information"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option><option value="needs_information">{en ? "Needs information" : "نیازمند اطلاعات بیشتر"}</option></select>
