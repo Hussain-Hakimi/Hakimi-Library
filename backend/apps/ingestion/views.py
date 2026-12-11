@@ -4,7 +4,8 @@ import io
 from datetime import timedelta
 from uuid import uuid4
 from pathlib import PurePosixPath
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -167,6 +168,8 @@ def save_book_upload_metadata(request, pk):
         return Response({"detail": "Authors must be supplied as a list of names."}, status=400)
     metadata["title"] = title
     metadata["authors"] = [name.strip() for name in authors if name.strip()][:20]
+    if any(len(name) > 255 for name in metadata["authors"]):
+        return Response({"detail": "Each author name must be 255 characters or fewer."}, status=400)
     if len(title) > 500 or len(str(metadata.get("description", ""))) > 20000:
         return Response({"detail": "Book metadata exceeds the allowed length."}, status=400)
     if metadata.get("language") not in {choice[0] for choice in Book.Language.choices}:
@@ -187,6 +190,11 @@ def save_book_upload_metadata(request, pk):
     metadata["publisher"] = str(metadata.get("publisher", "")).strip()[:255]
     metadata["description"] = str(metadata.get("description", "")).strip()
     metadata["cover_image_url"] = str(metadata.get("cover_image_url", "")).strip()
+    if metadata["cover_image_url"]:
+        try:
+            URLValidator()(metadata["cover_image_url"])
+        except ValidationError:
+            return Response({"detail": "Enter a valid cover image URL."}, status=400)
     session.metadata = metadata
     session.save(update_fields=["metadata", "updated_at"])
     duplicates = []
