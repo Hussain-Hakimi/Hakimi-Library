@@ -503,6 +503,9 @@ def update_unpublished_book_metadata(request, pk):
     language = request.data.get("language", book.language)
     if language not in {choice[0] for choice in Book.Language.choices}:
         return Response({"detail": "Choose a valid book language."}, status=400)
+    original_language = str(request.data.get("original_language", book.original_language)).strip()
+    if original_language and original_language not in {choice[0] for choice in Book.Language.choices}:
+        return Response({"detail": "Choose a valid original language."}, status=400)
 
     def names_list(value):
         if isinstance(value, str):
@@ -562,7 +565,7 @@ def update_unpublished_book_metadata(request, pk):
         book.title_en = title_en
         book.title_fa = title_fa
         book.original_title = text_value("original_title", 500)
-        book.original_language = text_value("original_language", 12)
+        book.original_language = original_language
         book.language = language
         book.description = text_value("description", 20000)
         book.short_description = text_value("short_description", 1000)
