@@ -34,6 +34,7 @@ from .storage import (
     asset_download_url,
     asset_key_is_valid,
     image_signature_matches,
+    pdf_page_count,
 )
 
 MAX_FILE_BYTES = 100 * 1024 * 1024
@@ -68,6 +69,7 @@ def _session_payload(session):
         "expires_at": session.expires_at.isoformat(),
         "book_id": session.finalized_book_id,
         "sha256": session.sha256,
+        "pdf_page_count": session.metadata.get("page_count"),
         "assets": [{
             "public_id": str(asset.public_id),
             "kind": asset.kind,
@@ -157,6 +159,10 @@ def verify_book_session_upload(request, pk):
         ):
             raise ValueError("The uploaded object failed PDF type, signature, or size validation.")
         checksum = sha256_object(session.storage_key)
+        try:
+            extracted_page_count = pdf_page_count(session.storage_key)
+        except Exception:
+            extracted_page_count = None
     except ValueError as exc:
         session.status = BookUploadSession.Status.FAILED
         session.failure_reason = str(exc)
@@ -174,7 +180,9 @@ def verify_book_session_upload(request, pk):
     session.sha256 = checksum
     session.verified_at = timezone.now()
     session.failure_reason = ""
-    session.save(update_fields=["status", "sha256", "verified_at", "failure_reason", "updated_at"])
+    if extracted_page_count and not session.metadata.get("page_count"):
+        session.metadata = {**session.metadata, "page_count": extracted_page_count}
+    session.save(update_fields=["status", "sha256", "verified_at", "failure_reason", "metadata", "updated_at"])
     audit(request, "verify_book_upload_session", session, {"sha256": checksum})
     return Response(_session_payload(session))
 
