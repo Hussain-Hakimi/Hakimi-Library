@@ -629,3 +629,39 @@ class ResumableUploadSessionListTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual({item["id"] for item in response.json()}, {first.pk, second.pk})
         self.assertNotIn("private.pdf", [item["filename"] for item in response.json()])
+
+
+class FailedBookAssetFinalizationCleanupTests(TestCase):
+    def test_failed_staged_asset_is_queued_when_book_is_finalized(self):
+        from apps.articles.models import PendingStorageDeletion
+        from .models import BookAsset, BookUploadSession
+        admin = User.objects.create_user(
+            username="failed-asset-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        session = BookUploadSession.objects.create(
+            created_by=admin,
+            storage_key="book-staging/failed-asset/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            sha256="9" * 64,
+            status=BookUploadSession.Status.VERIFIED,
+            verified_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=7),
+            metadata={"title": "Failed asset cleanup", "authors": ["Test Author"], "language": "en"},
+        )
+        key = "book-assets/rights-evidence/failed/permission.pdf"
+        BookAsset.objects.create(
+            session=session,
+            uploaded_by=admin,
+            storage_key=key,
+            original_filename="permission.pdf",
+            content_type="application/pdf",
+            size_bytes=5,
+            kind=BookAsset.Kind.RIGHTS_EVIDENCE,
+            status=BookAsset.Status.FAILED,
+        )
+        self.client.force_login(admin)
+        response = self.client.post(reverse("finalize-book-upload-session", kwargs={"pk": session.pk}))
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertFalse(BookAsset.objects.filter(storage_key=key).exists())
+        self.assertTrue(PendingStorageDeletion.objects.filter(storage_key=key).exists())
