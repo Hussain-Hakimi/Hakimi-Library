@@ -38,6 +38,21 @@ from .storage import (
 )
 
 MAX_FILE_BYTES = 100 * 1024 * 1024
+
+def _valid_isbn10(value):
+    if len(value) != 10 or not (value[:9].isdigit() and (value[-1].isdigit() or value[-1] == "X")):
+        return False
+    digits = [10 if char == "X" else int(char) for char in value]
+    return sum((10 - index) * digit for index, digit in enumerate(digits)) % 11 == 0
+
+
+def _valid_isbn13(value):
+    if len(value) != 13 or not value.isdigit():
+        return False
+    checksum = sum(int(digit) * (1 if index % 2 == 0 else 3) for index, digit in enumerate(value[:12]))
+    return (10 - checksum % 10) % 10 == int(value[-1])
+
+
 MAX_ASSET_BYTES = 10 * 1024 * 1024
 BOOK_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 BOOK_EVIDENCE_TYPES = BOOK_IMAGE_TYPES | {"application/pdf"}
@@ -263,10 +278,10 @@ def save_book_upload_metadata(request, pk):
 
     metadata["isbn10"] = str(metadata.get("isbn10", "")).replace("-", "").replace(" ", "").upper()
     metadata["isbn13"] = str(metadata.get("isbn13", "")).replace("-", "").replace(" ", "")
-    if metadata["isbn10"] and (len(metadata["isbn10"]) != 10 or not (metadata["isbn10"][:9].isdigit() and (metadata["isbn10"][-1].isdigit() or metadata["isbn10"][-1] == "X"))):
-        return Response({"detail": "Enter a valid ISBN-10 format."}, status=400)
-    if metadata["isbn13"] and (len(metadata["isbn13"]) != 13 or not metadata["isbn13"].isdigit()):
-        return Response({"detail": "Enter a valid ISBN-13 format."}, status=400)
+    if metadata["isbn10"] and not _valid_isbn10(metadata["isbn10"]):
+        return Response({"detail": "Enter a valid ISBN-10 including its check digit."}, status=400)
+    if metadata["isbn13"] and not _valid_isbn13(metadata["isbn13"]):
+        return Response({"detail": "Enter a valid ISBN-13 including its check digit."}, status=400)
 
     keywords = metadata.get("keywords", [])
     if isinstance(keywords, str):
