@@ -7,13 +7,14 @@ from pathlib import PurePosixPath
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from apps.accounts.permissions import IsAdministrator, IsEditorOrAdministrator, IsModeratorOrAdministrator
+from apps.accounts.permissions import IsAdministrator, IsEditorOrAdministrator, IsModeratorOrAdministrator, IsSuperAdministrator
 from apps.audit.models import AuditLog
 from apps.catalog.models import Author, Book, Category
 from .models import BookFile, BookUploadSession, BulkImport, BulkImportItem
@@ -37,8 +38,12 @@ def audit(request, action, target, detail=None):
 
 BOOK_SESSION_TTL = timedelta(days=7)
 BOOK_METADATA_FIELDS = {
-    "title", "authors", "language", "category_ids", "description",
-    "publication_year", "publisher", "cover_image_url",
+    "title", "title_en", "title_fa", "original_title", "original_language",
+    "authors", "authors_en", "authors_fa", "language", "category_ids",
+    "description", "short_description", "publication_year", "publisher",
+    "edition", "isbn10", "isbn13", "page_count", "keywords",
+    "cover_image_url", "source_of_pdf", "rights_holder",
+    "distribution_permission", "permission_source", "rights_evidence_url",
 }
 
 
@@ -160,24 +165,66 @@ def save_book_upload_metadata(request, pk):
     session = _owned_session(request, pk)
     if session.expires_at <= timezone.now() or session.status == BookUploadSession.Status.FINALIZED:
         return Response({"detail": "This upload session is expired or already finalized."}, status=409)
-    incoming = {key: request.data[key] for key in BOOK_METADATA_FIELDS if key in request.data}
-    metadata = {**session.metadata, **incoming}
-    title = str(metadata.get("title", "")).strip()
-    authors = metadata.get("authors", [])
-    if not isinstance(authors, list) or any(not isinstance(name, str) for name in authors):
-        return Response({"detail": "Authors must be supplied as a list of names."}, status=400)
-    metadata["title"] = title
-    metadata["authors"] = [name.strip() for name in authors if name.strip()][:20]
-    if any(len(name) > 255 for name in metadata["authors"]):
-        return Response({"detail": "Each author name must be 255 characters or fewer."}, status=400)
-    if len(title) > 500 or len(str(metadata.get("description", ""))) > 20000:
-        return Response({"detail": "Book metadata exceeds the allowed length."}, status=400)
+
+    metadata = {**session.metadata, **{key: request.data[key] for key in BOOK_METADATA_FIELDS if key in request.data}}
+    title_en = str(metadata.get("title_en", "")).strip()
+    title_fa = str(metadata.get("title_fa", "")).strip()
+    title = str(metadata.get("title", "")).strip() or title_en or title_fa
+    if not title or len(title) > 500 or len(title_en) > 500 or len(title_fa) > 500:
+        return Response({"detail": "Enter at least one book title (English or Persian), up to 500 characters."}, status=400)
+    metadata.update({"title": title, "title_en": title_en, "title_fa": title_fa})
+
+    # Accept legacy string author lists and the new bilingual author objects.
+    raw_authors = metadata.get("authors", [])
+    authors_en = metadata.get("authors_en", [])
+    authors_fa = metadata.get("authors_fa", [])
+    if not isinstance(raw_authors, list) or not isinstance(authors_en, list) or not isinstance(authors_fa, list):
+        return Response({"detail": "Authors must be supplied as lists."}, status=400)
+    if any(not isinstance(value, str) for value in authors_en + authors_fa):
+        return Response({"detail": "Author names must be text."}, status=400)
+    author_entries = []
+    count = max(len(raw_authors), len(authors_en), len(authors_fa))
+    for index in range(count):
+        raw = raw_authors[index] if index < len(raw_authors) else ""
+        if isinstance(raw, dict):
+            name_en = str(raw.get("name_en", "")).strip()
+            name_fa = str(raw.get("name_fa", "")).strip()
+            legacy_name = str(raw.get("name", "")).strip()
+        elif isinstance(raw, str):
+            legacy_name = raw.strip()
+            name_en = authors_en[index].strip() if index < len(authors_en) else ""
+            name_fa = authors_fa[index].strip() if index < len(authors_fa) else ""
+        else:
+            return Response({"detail": "Each author must be a name or a bilingual author object."}, status=400)
+        name_en = name_en or (legacy_name if not name_fa else "")
+        name_fa = name_fa or (legacy_name if not name_en else "")
+        canonical = legacy_name or name_en or name_fa
+        if not canonical:
+            continue
+        if max(len(canonical), len(name_en), len(name_fa)) > 255:
+            return Response({"detail": "Each author name must be 255 characters or fewer."}, status=400)
+        author_entries.append({"name": canonical, "name_en": name_en, "name_fa": name_fa})
+    if not author_entries or len(author_entries) > 20:
+        return Response({"detail": "Add between 1 and 20 authors."}, status=400)
+    metadata["authors"] = author_entries
+    metadata.pop("authors_en", None)
+    metadata.pop("authors_fa", None)
+
     if metadata.get("language") not in {choice[0] for choice in Book.Language.choices}:
         return Response({"detail": "Choose a valid book language."}, status=400)
+    original_language = str(metadata.get("original_language", "")).strip()
+    if original_language and original_language not in {choice[0] for choice in Book.Language.choices}:
+        return Response({"detail": "Choose a valid original language."}, status=400)
+    metadata["original_language"] = original_language
+
     try:
         year = metadata.get("publication_year")
         metadata["publication_year"] = int(year) if year not in (None, "") else None
         if metadata["publication_year"] is not None and not 1000 <= metadata["publication_year"] <= timezone.now().year + 1:
+            raise ValueError
+        page_count = metadata.get("page_count")
+        metadata["page_count"] = int(page_count) if page_count not in (None, "") else None
+        if metadata["page_count"] is not None and not 1 <= metadata["page_count"] <= 1000000:
             raise ValueError
         category_ids = metadata.get("category_ids", [])
         if not isinstance(category_ids, list) or any(not str(value).isdigit() for value in category_ids):
@@ -186,22 +233,56 @@ def save_book_upload_metadata(request, pk):
         if Category.objects.filter(pk__in=metadata["category_ids"]).count() != len(set(metadata["category_ids"])):
             raise ValueError
     except (TypeError, ValueError):
-        return Response({"detail": "Check the publication year and selected categories."}, status=400)
-    metadata["publisher"] = str(metadata.get("publisher", "")).strip()[:255]
+        return Response({"detail": "Check the publication year, page count, and selected categories."}, status=400)
+
+    metadata["isbn10"] = str(metadata.get("isbn10", "")).replace("-", "").replace(" ", "").upper()
+    metadata["isbn13"] = str(metadata.get("isbn13", "")).replace("-", "").replace(" ", "")
+    if metadata["isbn10"] and (len(metadata["isbn10"]) != 10 or not (metadata["isbn10"][:9].isdigit() and (metadata["isbn10"][-1].isdigit() or metadata["isbn10"][-1] == "X"))):
+        return Response({"detail": "Enter a valid ISBN-10 format."}, status=400)
+    if metadata["isbn13"] and (len(metadata["isbn13"]) != 13 or not metadata["isbn13"].isdigit()):
+        return Response({"detail": "Enter a valid ISBN-13 format."}, status=400)
+
+    keywords = metadata.get("keywords", [])
+    if isinstance(keywords, str):
+        keywords = [item.strip() for item in keywords.split(",")]
+    if not isinstance(keywords, list) or any(not isinstance(item, str) for item in keywords):
+        return Response({"detail": "Keywords must be a list of text values."}, status=400)
+    metadata["keywords"] = [item.strip()[:60] for item in keywords if item.strip()][:30]
+
+    for field, limit in {
+        "publisher": 255, "edition": 120, "source_of_pdf": 500,
+        "rights_holder": 500, "permission_source": 500,
+        "short_description": 1000,
+    }.items():
+        metadata[field] = str(metadata.get(field, "")).strip()[:limit]
     metadata["description"] = str(metadata.get("description", "")).strip()
+    if len(metadata["description"]) > 20000:
+        return Response({"detail": "Description must be 20,000 characters or fewer."}, status=400)
+    if metadata.get("distribution_permission", Book.DistributionPermission.UNKNOWN) not in {choice[0] for choice in Book.DistributionPermission.choices}:
+        return Response({"detail": "Choose a valid distribution-permission status."}, status=400)
     metadata["cover_image_url"] = str(metadata.get("cover_image_url", "")).strip()
     if metadata["cover_image_url"]:
         try:
             URLValidator()(metadata["cover_image_url"])
         except ValidationError:
             return Response({"detail": "Enter a valid cover image URL."}, status=400)
+    metadata["rights_evidence_url"] = str(metadata.get("rights_evidence_url", "")).strip()
+    if metadata["rights_evidence_url"]:
+        try:
+            URLValidator()(metadata["rights_evidence_url"])
+        except ValidationError:
+            return Response({"detail": "Enter a valid rights-evidence URL."}, status=400)
+
     session.metadata = metadata
     session.save(update_fields=["metadata", "updated_at"])
+    author_names = [entry["name"] for entry in author_entries]
     duplicates = []
-    if title and metadata["authors"]:
-        duplicates = list(Book.objects.filter(title__iexact=title, authors__name__in=metadata["authors"]).distinct().values("id", "title")[:5])
+    if title and author_names:
+        duplicates = list(Book.objects.filter(
+            Q(title__iexact=title) | Q(title_en__iexact=title) | Q(title_fa__iexact=title),
+            authors__name__in=author_names,
+        ).distinct().values("id", "title")[:5])
     return Response({"session": _session_payload(session), "possible_duplicates": duplicates})
-
 
 @api_view(["POST"])
 @permission_classes([IsAdministrator])
