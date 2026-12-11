@@ -81,6 +81,7 @@ export default function UploadManagementPage() {
           method: "POST", body: JSON.stringify({ filename: file.name, size_bytes: file.size }),
         });
         setSession(activeSession);
+        if (!title.trim()) setTitle(file.name.replace(/\\.pdf$/i, "").replace(/[_-]+/g, " ").trim());
         window.localStorage.setItem("bargdanesh-book-upload-session", String(activeSession.id));
       } else if (activeSession.filename !== file.name || activeSession.size_bytes !== file.size) {
         throw new Error(en ? "Choose the same PDF used to create this upload session, or finish/cancel that session first." : "همان فایل PDF آغازکنندهٔ این نشست را انتخاب کنید.");
@@ -103,6 +104,23 @@ export default function UploadManagementPage() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (en ? "Upload failed." : "بارگذاری ناموفق بود."));
     } finally { setUploading(false); }
+  }
+
+
+  async function saveBookDraft() {
+    if (!session) return;
+    const authorNames = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
+    setSaving(true);
+    try {
+      const result = await api<{ session: UploadSession }>(`/admin/book-upload-sessions/${session.id}/metadata/`, {
+        method: "PATCH",
+        body: JSON.stringify({ title, authors: authorNames, language, category_ids: categoryIds, description, publication_year: publicationYear || null, publisher, cover_image_url: coverImageUrl }),
+      });
+      setSession(result.session);
+      setMessage(en ? "Draft details saved. You can safely return and continue later." : "پیش‌نویس اطلاعات ذخیره شد؛ می‌توانید بعداً ادامه دهید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? "Could not save draft." : "ذخیرهٔ پیش‌نویس انجام نشد."));
+    } finally { setSaving(false); }
   }
 
   async function saveBookMetadata() {
@@ -222,6 +240,7 @@ export default function UploadManagementPage() {
         <label>{en ? "Description" : "توضیحات"}<textarea value={description} onChange={event => setDescription(event.target.value)} rows={4} maxLength={20000} /></label>
         <label>{en ? "Cover image URL (optional)" : "نشانی تصویر جلد (اختیاری)"}<input type="url" value={coverImageUrl} onChange={event => setCoverImageUrl(event.target.value)} placeholder="https://…" /></label>
         <p>{en ? "Metadata suggestions must be checked by the administrator. The filename is not treated as verified book metadata." : "اطلاعات کتاب باید توسط مدیر بررسی شود؛ نام فایل به‌عنوان اطلاعات تأییدشده در نظر گرفته نمی‌شود."}</p>
+        <button type="button" className="button secondary" disabled={saving} onClick={saveBookDraft}>{en ? "Save draft and continue later" : "ذخیرهٔ پیش‌نویس و ادامه در آینده"}</button>
         <button type="button" disabled={saving || !title.trim() || !authors.trim()} onClick={saveBookMetadata}>{saving ? (en ? "Saving…" : "در حال ذخیره…") : (en ? "Save details and review" : "ذخیره و بازبینی")}</button>
         <button type="button" className="button secondary" onClick={() => setStep(1)}>{en ? "Back" : "بازگشت"}</button>
       </div>}
