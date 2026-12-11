@@ -13,7 +13,7 @@ The browser uses same-origin API requests through a Next.js rewrite to the serve
 - `catalog`: `Book`, `Author`, and `Category`; publication and rights approval; public catalog and administrative management.
 - `library`: `Favorite`, `ReadingHistory`, and `ReadingProgress`; each is scoped to an authenticated user.
 - `community`: `Review` and `Report`; moderated reviews and member activity dashboard.
-- `ingestion`: `BookFile`, `BulkImport`, and `BulkImportItem`; privileged CSV intake, PDF upload authorization/verification, and rights review.
+- `ingestion`: `BookFile`, `BookUploadSession`, `BulkImport`, and `BulkImportItem`; administrator-owned PDF-first staging and verification, atomic book finalization, privileged CSV intake, and rights review. Expired, unfinalized staging objects are removed only by the dry-run-by-default `cleanup_book_upload_sessions --apply` command.
 - `audit`: `AuditLog` rows for sensitive administrative actions.
 
 ## Frontend surfaces
