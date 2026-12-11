@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from apps.accounts.permissions import IsAdministrator, IsEditorOrAdministrator, IsModeratorOrAdministrator, IsSuperAdministrator
 from apps.audit.models import AuditLog
@@ -561,6 +562,16 @@ def finalize_book_upload_session(request, pk):
             status=BookFile.UploadStatus.VERIFIED,
             verified_at=session.verified_at,
         )
+        verified_assets = list(session.assets.filter(status=BookAsset.Status.VERIFIED))
+        cover_asset = next((asset for asset in verified_assets if asset.kind == BookAsset.Kind.COVER), None)
+        for asset in verified_assets:
+            asset.book = book
+            asset.session = None
+            asset.save(update_fields=["book", "session"])
+        if cover_asset:
+            book.cover_image_key = cover_asset.storage_key
+            book.cover_image_url = f"/api/books/media/{cover_asset.public_id}/"
+            book.save(update_fields=["cover_image_key", "cover_image_url", "updated_at"])
         session.finalized_book = book
         session.status = BookUploadSession.Status.FINALIZED
         session.save(update_fields=["finalized_book", "status", "updated_at"])
