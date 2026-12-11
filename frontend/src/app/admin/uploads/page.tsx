@@ -146,7 +146,7 @@ export default function UploadManagementPage() {
         setSession(activeSession);
         if (!title.trim() && !titleFa.trim()) {
           const suggested = file.name.replace(/\\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
-          if (en) setTitle(suggested); else setTitleFa(suggested);
+          if (/[\u0600-\u06FF]/.test(suggested)) setTitleFa(suggested); else setTitle(suggested);
         }
         window.localStorage.setItem("bargdanesh-book-upload-session", String(activeSession.id));
       } else if (activeSession.filename !== file.name || activeSession.size_bytes !== file.size) {
