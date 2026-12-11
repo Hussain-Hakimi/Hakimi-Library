@@ -60,3 +60,37 @@ class BulkImportItem(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=("bulk_import", "row_number"), name="unique_import_row")]
+
+
+class BookUploadSession(models.Model):
+    """Temporary, owner-scoped staging record for a PDF uploaded before its Book exists."""
+
+    class Status(models.TextChoices):
+        CREATED = "created", "Created"
+        UPLOADING = "uploading", "Uploading"
+        VERIFIED = "verified", "Verified"
+        FINALIZED = "finalized", "Finalized"
+        FAILED = "failed", "Failed"
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="book_upload_sessions",
+    )
+    storage_key = models.CharField(max_length=700, unique=True)
+    original_filename = models.CharField(max_length=255)
+    size_bytes = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.CREATED, db_index=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    failure_reason = models.CharField(max_length=500, blank=True)
+    expires_at = models.DateTimeField(db_index=True)
+    finalized_book = models.OneToOneField(
+        Book, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="upload_session",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("status", "expires_at"), name="book_session_expiry_idx")]
