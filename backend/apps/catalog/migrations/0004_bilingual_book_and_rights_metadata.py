@@ -10,6 +10,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AlterField("book", "cover_image_url", models.CharField(blank=True, max_length=1000)),
         migrations.AddField("author", "name_en", models.CharField(blank=True, db_index=True, max_length=255)),
         migrations.AddField("author", "name_fa", models.CharField(blank=True, db_index=True, max_length=255)),
         migrations.AddField("book", "title_en", models.CharField(blank=True, db_index=True, max_length=500)),
