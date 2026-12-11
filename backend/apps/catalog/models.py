@@ -131,6 +131,11 @@ class Book(TimeStampedModel):
         distributable = {self.RightsStatus.PUBLIC_DOMAIN, self.RightsStatus.OPEN_ACCESS, self.RightsStatus.CREATIVE_COMMONS, self.RightsStatus.PERMISSION_GRANTED}
         if self.is_published and (self.rights_review_status != self.ReviewStatus.APPROVED or self.rights_status not in distributable):
             raise ValidationError("A book can only be published after an approved distributable rights review.")
+        if self.is_published and self.distribution_permission not in {
+            self.DistributionPermission.GRANTED,
+            self.DistributionPermission.NOT_REQUIRED,
+        }:
+            raise ValidationError("Distribution permission must be granted or explicitly not required before publication.")
         if self.is_published:
             from apps.ingestion.models import BookFile
             if not hasattr(self, "file") or self.file.status != BookFile.UploadStatus.VERIFIED:
