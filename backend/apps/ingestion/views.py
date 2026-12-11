@@ -71,7 +71,7 @@ BOOK_METADATA_FIELDS = {
     "description", "short_description", "publication_year", "publisher",
     "edition", "isbn10", "isbn13", "page_count", "keywords",
     "cover_image_url", "source_of_pdf", "rights_holder",
-    "distribution_permission", "permission_source", "rights_evidence_url", "license_name", "license_name",
+    "distribution_permission", "permission_source", "rights_evidence_url", "license_name",
 }
 
 
@@ -324,11 +324,16 @@ def save_book_upload_metadata(request, pk):
 
     session.metadata = metadata
     session.save(update_fields=["metadata", "updated_at"])
-    author_names = [entry["name"] for entry in author_entries]
+    author_names = [name for entry in author_entries for name in (entry["name"], entry["name_en"], entry["name_fa"]) if name]
+    title_match = Q(title__iexact=title)
+    if title_en:
+        title_match |= Q(title_en__iexact=title_en)
+    if title_fa:
+        title_match |= Q(title_fa__iexact=title_fa)
     duplicates = []
     if title and author_names:
         duplicates = list(Book.objects.filter(
-            Q(title__iexact=title) | Q(title_en__iexact=title) | Q(title_fa__iexact=title),
+            title_match,
             authors__name__in=author_names,
         ).distinct().values("id", "title")[:5])
     return Response({"session": _session_payload(session), "possible_duplicates": duplicates})
