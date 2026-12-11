@@ -731,6 +731,14 @@ def rights_review(request):
             "permission_source": book.permission_source,
             "rights_evidence_url": book.rights_evidence_url,
             "rights_review_notes": book.rights_review_notes,
+            "evidence_files": [{
+                "public_id": str(asset.public_id),
+                "filename": asset.original_filename,
+                "content_type": asset.content_type,
+                "size_bytes": asset.size_bytes,
+                "sha256": asset.sha256,
+                "download_url": f"/api/admin/book-assets/{asset.public_id}/download/",
+            } for asset in book.assets.filter(kind=BookAsset.Kind.RIGHTS_EVIDENCE, status=BookAsset.Status.VERIFIED)],
             "rights_review_status": book.rights_review_status,
             "has_verified_file": hasattr(book, "file") and book.file.status == BookFile.UploadStatus.VERIFIED,
         } for book in books])
@@ -774,8 +782,12 @@ def rights_review(request):
             Book.DistributionPermission.NOT_REQUIRED,
         }:
             return Response({"detail": "Approval requires distribution permission to be granted or explicitly not required."}, status=400)
-        if not evidence_url and not permission_source:
-            return Response({"detail": "Provide a rights-evidence URL or describe the legal basis for distribution before approval."}, status=400)
+        has_verified_evidence_file = book.assets.filter(
+            kind=BookAsset.Kind.RIGHTS_EVIDENCE,
+            status=BookAsset.Status.VERIFIED,
+        ).exists()
+        if not evidence_url and not permission_source and not has_verified_evidence_file:
+            return Response({"detail": "Provide a verified rights-evidence file, evidence URL, or legal-basis description before approval."}, status=400)
 
     book.rights_review_status = review_status
     book.rights_status = rights_status
