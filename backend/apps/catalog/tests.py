@@ -191,6 +191,7 @@ class BilingualCatalogApiTests(TestCase):
             slug="هفت-عادت-مردمان-مؤثر",
             rights_status=Book.RightsStatus.OPEN_ACCESS,
             rights_review_status=Book.ReviewStatus.APPROVED,
+            distribution_permission=Book.DistributionPermission.NOT_REQUIRED,
         )
         book.authors.add(author)
         BookFile.objects.create(
