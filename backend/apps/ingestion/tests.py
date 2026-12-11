@@ -740,3 +740,45 @@ class ReturnedBookMetadataEditingTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 409)
+
+
+class MultipleBilingualAuthorAlignmentTests(TestCase):
+    def test_missing_translation_does_not_shift_author_pairs(self):
+        from .models import BookUploadSession
+        admin = User.objects.create_user(
+            username="author-alignment-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        session = BookUploadSession.objects.create(
+            created_by=admin,
+            storage_key="book-staging/author-alignment/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            sha256="7" * 64,
+            status=BookUploadSession.Status.VERIFIED,
+            verified_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        self.client.force_login(admin)
+        metadata = {
+            "title": "Three authors",
+            "title_en": "Three authors",
+            "title_fa": "سه نویسنده",
+            "authors": ["Author One", "", "Author Three"],
+            "authors_en": ["Author One", "", "Author Three"],
+            "authors_fa": ["نویسنده یک", "نویسنده دو", "نویسنده سه"],
+            "language": "fa",
+            "category_ids": [],
+        }
+        saved = self.client.patch(
+            reverse("save-book-upload-metadata", kwargs={"pk": session.pk}),
+            metadata,
+            content_type="application/json",
+        )
+        self.assertEqual(saved.status_code, 200, saved.content)
+        finalized = self.client.post(reverse("finalize-book-upload-session", kwargs={"pk": session.pk}))
+        self.assertEqual(finalized.status_code, 201, finalized.content)
+        book = Book.objects.get(pk=finalized.json()["book_id"])
+        authors = list(book.authors.order_by("id"))
+        self.assertEqual(len(authors), 3)
+        self.assertEqual(authors[1].name_en, "")
+        self.assertEqual(authors[1].name_fa, "نویسنده دو")
