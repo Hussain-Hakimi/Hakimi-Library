@@ -69,7 +69,7 @@ BOOK_METADATA_FIELDS = {
     "description", "short_description", "publication_year", "publisher",
     "edition", "isbn10", "isbn13", "page_count", "keywords",
     "cover_image_url", "source_of_pdf", "rights_holder",
-    "distribution_permission", "permission_source", "rights_evidence_url", "license_name",
+    "distribution_permission", "permission_source", "rights_evidence_url", "license_name", "license_name",
 }
 
 
@@ -757,6 +757,7 @@ def rights_review(request):
             "rights_holder": book.rights_holder,
             "rights_status": book.rights_status,
             "distribution_permission": book.distribution_permission,
+            "license_name": book.license_name,
             "license_name": book.license_name,
             "permission_source": book.permission_source,
             "rights_evidence_url": book.rights_evidence_url,
