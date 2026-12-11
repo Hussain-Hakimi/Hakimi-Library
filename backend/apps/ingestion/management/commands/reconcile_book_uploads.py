@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import ClientError
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -53,7 +53,7 @@ class Command(BaseCommand):
                     continue
                 metadata = None
                 signature = b""
-            except (BotoCoreError, Exception) as exc:
+            except Exception as exc:
                 self.stderr.write(
                     f"SKIP BookFile {item.pk}: storage could not be inspected ({type(exc).__name__})."
                 )
