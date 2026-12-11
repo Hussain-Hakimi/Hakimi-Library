@@ -588,3 +588,40 @@ class PdfPageCountExtractionTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         session.refresh_from_db()
         self.assertEqual(session.metadata["page_count"], 42)
+
+
+class ResumableUploadSessionListTests(TestCase):
+    def test_administrator_can_resume_only_their_own_unexpired_sessions(self):
+        from .models import BookUploadSession
+        admin = User.objects.create_user(
+            username="resume-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        other_admin = User.objects.create_user(
+            username="other-resume-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        first = BookUploadSession.objects.create(
+            created_by=admin,
+            storage_key="book-staging/resume/first.pdf",
+            original_filename="first.pdf",
+            size_bytes=5,
+            expires_at=timezone.now() + timedelta(days=2),
+        )
+        second = BookUploadSession.objects.create(
+            created_by=admin,
+            storage_key="book-staging/resume/second.pdf",
+            original_filename="second.pdf",
+            size_bytes=5,
+            expires_at=timezone.now() + timedelta(days=3),
+        )
+        BookUploadSession.objects.create(
+            created_by=other_admin,
+            storage_key="book-staging/resume/private.pdf",
+            original_filename="private.pdf",
+            size_bytes=5,
+            expires_at=timezone.now() + timedelta(days=3),
+        )
+        self.client.force_login(admin)
+        response = self.client.get(reverse("create-book-upload-session"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({item["id"] for item in response.json()}, {first.pk, second.pk})
+        self.assertNotIn("private.pdf", [item["filename"] for item in response.json()])
