@@ -242,7 +242,7 @@ export default function UploadManagementPage() {
 
     {["super_admin", "admin", "editor"].includes(role) && <section className="upload-panel"><h2>{en ? "1. Import metadata" : "۱. ورود اطلاعات کتاب"}</h2><p>{en ? "Required CSV columns:" : "ستون‌های لازم:"} <code>filename,title,author,language</code>.</p><input type="file" accept=".csv,text/csv" onChange={importCsv} />
       {batch && <><p>{en ? "Summary" : "خلاصه"}: {Object.entries(batch.summary).map(([status, count]) => `${status}: ${count}`).join(" · ")}</p><div className="admin-table"><table><thead><tr><th>{en ? "Row" : "ردیف"}</th><th>PDF</th><th>{en ? "Status" : "وضعیت"}</th><th>{en ? "Action" : "عمل"}</th></tr></thead><tbody>{batch.items.map(item => <tr key={item.id}><td>{item.row_number}</td><td>{item.filename}</td><td>{item.error_message || item.status}</td><td>{item.status === "ready" ? <button type="button" onClick={() => createBook(item)}>{en ? "Create book" : "ساخت کتاب"}</button> : item.book ? <label className="file-button">{en ? "Choose PDF" : "انتخاب PDF"}<input type="file" accept="application/pdf,.pdf" onChange={event => uploadPdf(event, item)} /></label> : "—"}</td></tr>)}</tbody></table></div></>}
-    </section>
+    </section>}
     {["super_admin", "admin", "moderator"].includes(role) && <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
       {rights.length ? rights.map(book => <form key={book.id} className="rights-card" onSubmit={event => approve(event, book)}>
         <div><strong>{book.title}</strong><p>{book.authors.join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p></div>
@@ -251,6 +251,6 @@ export default function UploadManagementPage() {
         <select name="rights_review_status" defaultValue="approved"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option></select>
         <button>{en ? "Save decision" : "ثبت تصمیم"}</button>
       </form>) : <p>{en ? "No books are waiting for rights review." : "موردی برای بررسی حقوق وجود ندارد."}</p>}
-    </section>
+    </section>}
   </section>;
 }
