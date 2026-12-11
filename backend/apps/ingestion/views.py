@@ -333,9 +333,11 @@ def authorize_book_asset_upload(request, pk):
         return Response({"detail": "A valid file size is required."}, status=400)
     if not 0 < size <= MAX_ASSET_BYTES:
         return Response({"detail": "Book images and evidence files must be 1 byte to 10 MB."}, status=400)
-    if kind == BookAsset.Kind.COVER and session.assets.filter(kind=BookAsset.Kind.COVER).exists():
+    if kind == BookAsset.Kind.COVER and session.assets.filter(kind=BookAsset.Kind.COVER, status=BookAsset.Status.VERIFIED).exists():
         return Response({"detail": "A cover image is already attached to this upload session."}, status=409)
-    if kind == BookAsset.Kind.RIGHTS_EVIDENCE and session.assets.filter(kind=BookAsset.Kind.RIGHTS_EVIDENCE).count() >= 5:
+    if kind == BookAsset.Kind.COVER and session.assets.filter(kind=BookAsset.Kind.COVER).count() >= 3:
+        return Response({"detail": "A maximum of three cover upload attempts is allowed per session."}, status=409)
+    if kind == BookAsset.Kind.RIGHTS_EVIDENCE and session.assets.filter(kind=BookAsset.Kind.RIGHTS_EVIDENCE, status__in=[BookAsset.Status.UPLOADING, BookAsset.Status.VERIFIED]).count() >= 5:
         return Response({"detail": "A maximum of five rights-evidence files is allowed."}, status=409)
 
     key = asset_storage_key(filename, kind)
