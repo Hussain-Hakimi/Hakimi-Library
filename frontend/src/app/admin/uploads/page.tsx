@@ -54,7 +54,7 @@ export default function UploadManagementPage() {
           setCoverImageUrl(String(meta.cover_image_url || ""));
         }).catch(() => window.localStorage.removeItem("bargdanesh-book-upload-session"));
       }
-      const rightsRequest = api<RightsBook[]>("/admin/rights-review/");
+      const rightsRequest = ["super_admin", "admin", "moderator"].includes(user.role) ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
       const categoryRequest = api<Category[]>("/categories/");
       return Promise.all([rightsRequest, categoryRequest]);
     }).then(([rightsResult, categoryResult]) => { setRights(rightsResult); setCategories(categoryResult); }).catch(() => router.replace("/account"));
@@ -240,10 +240,10 @@ export default function UploadManagementPage() {
       </div>}
     </section>}
 
-    <section className="upload-panel"><h2>{en ? "1. Import metadata" : "۱. ورود اطلاعات کتاب"}</h2><p>{en ? "Required CSV columns:" : "ستون‌های لازم:"} <code>filename,title,author,language</code>.</p><input type="file" accept=".csv,text/csv" onChange={importCsv} />
+    {["super_admin", "admin", "editor"].includes(role) && <section className="upload-panel"><h2>{en ? "1. Import metadata" : "۱. ورود اطلاعات کتاب"}</h2><p>{en ? "Required CSV columns:" : "ستون‌های لازم:"} <code>filename,title,author,language</code>.</p><input type="file" accept=".csv,text/csv" onChange={importCsv} />
       {batch && <><p>{en ? "Summary" : "خلاصه"}: {Object.entries(batch.summary).map(([status, count]) => `${status}: ${count}`).join(" · ")}</p><div className="admin-table"><table><thead><tr><th>{en ? "Row" : "ردیف"}</th><th>PDF</th><th>{en ? "Status" : "وضعیت"}</th><th>{en ? "Action" : "عمل"}</th></tr></thead><tbody>{batch.items.map(item => <tr key={item.id}><td>{item.row_number}</td><td>{item.filename}</td><td>{item.error_message || item.status}</td><td>{item.status === "ready" ? <button type="button" onClick={() => createBook(item)}>{en ? "Create book" : "ساخت کتاب"}</button> : item.book ? <label className="file-button">{en ? "Choose PDF" : "انتخاب PDF"}<input type="file" accept="application/pdf,.pdf" onChange={event => uploadPdf(event, item)} /></label> : "—"}</td></tr>)}</tbody></table></div></>}
     </section>
-    <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
+    {["super_admin", "admin", "moderator"].includes(role) && <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
       {rights.length ? rights.map(book => <form key={book.id} className="rights-card" onSubmit={event => approve(event, book)}>
         <div><strong>{book.title}</strong><p>{book.authors.join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p></div>
         <select name="rights_status" defaultValue={book.rights_status}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="public_domain">{en ? "Public domain" : "مالکیت عمومی"}</option><option value="open_access">{en ? "Open access" : "دسترسی باز"}</option><option value="creative_commons">Creative Commons</option><option value="permission_granted">{en ? "Explicit permission" : "اجازهٔ صریح"}</option><option value="restricted">{en ? "Restricted" : "محدود"}</option></select>
