@@ -13,6 +13,8 @@ class TimeStampedModel(models.Model):
 
 class Author(TimeStampedModel):
     name = models.CharField(max_length=255, db_index=True)
+    name_en = models.CharField(max_length=255, blank=True, db_index=True)
+    name_fa = models.CharField(max_length=255, blank=True, db_index=True)
     slug = models.SlugField(max_length=280, unique=True, allow_unicode=True)
     biography = models.TextField(blank=True)
 
@@ -54,6 +56,8 @@ class Book(TimeStampedModel):
     class Language(models.TextChoices):
         DARI = "fa", "Persian / Dari"
         ENGLISH = "en", "English"
+        ARABIC = "ar", "Arabic"
+        MULTILINGUAL = "multi", "Multilingual"
         OTHER = "other", "Other"
 
     class RightsStatus(models.TextChoices):
@@ -68,22 +72,51 @@ class Book(TimeStampedModel):
         PENDING = "pending", "Pending review"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
+        NEEDS_INFORMATION = "needs_information", "Needs more information"
+
+    class DistributionPermission(models.TextChoices):
+        UNKNOWN = "unknown", "Unknown"
+        PENDING = "pending", "Pending"
+        GRANTED = "granted", "Granted"
+        NOT_GRANTED = "not_granted", "Not granted"
+        NOT_REQUIRED = "not_required", "Not required"
 
     title = models.CharField(max_length=500, db_index=True)
+    title_en = models.CharField(max_length=500, blank=True, db_index=True)
+    title_fa = models.CharField(max_length=500, blank=True, db_index=True)
+    original_title = models.CharField(max_length=500, blank=True)
+    original_language = models.CharField(max_length=12, blank=True)
     slug = models.SlugField(max_length=540, unique=True, allow_unicode=True)
     description = models.TextField(blank=True)
+    short_description = models.CharField(max_length=1000, blank=True)
+    edition = models.CharField(max_length=120, blank=True)
+    isbn10 = models.CharField(max_length=10, blank=True, db_index=True)
+    isbn13 = models.CharField(max_length=13, blank=True, db_index=True)
+    page_count = models.PositiveIntegerField(null=True, blank=True)
+    keywords = models.JSONField(default=list, blank=True)
     authors = models.ManyToManyField(Author, related_name="books")
     categories = models.ManyToManyField(Category, related_name="books", blank=True)
     language = models.CharField(max_length=12, choices=Language.choices, default=Language.DARI, db_index=True)
     cover_image_url = models.URLField(blank=True)
+    cover_image_key = models.CharField(max_length=700, blank=True)
     publication_year = models.PositiveSmallIntegerField(null=True, blank=True)
     publisher = models.CharField(max_length=255, blank=True)
+    source_of_pdf = models.CharField(max_length=500, blank=True)
+    rights_holder = models.CharField(max_length=500, blank=True)
+    permission_source = models.CharField(max_length=500, blank=True)
+    distribution_permission = models.CharField(max_length=20, choices=DistributionPermission.choices, default=DistributionPermission.UNKNOWN, db_index=True)
+    rights_review_notes = models.TextField(blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="uploaded_books")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_books")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="published_books")
+    published_at = models.DateTimeField(null=True, blank=True)
     file_format = models.CharField(max_length=20, default="PDF")
     file_size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
     rights_status = models.CharField(max_length=32, choices=RightsStatus.choices, default=RightsStatus.UNKNOWN, db_index=True)
     license_name = models.CharField(max_length=255, blank=True)
     rights_evidence_url = models.URLField(blank=True)
-    rights_review_status = models.CharField(max_length=16, choices=ReviewStatus.choices, default=ReviewStatus.PENDING, db_index=True)
+    rights_review_status = models.CharField(max_length=24, choices=ReviewStatus.choices, default=ReviewStatus.PENDING, db_index=True)
     is_published = models.BooleanField(default=False, db_index=True)
     is_readable = models.BooleanField(default=False)
     is_downloadable = models.BooleanField(default=False)
@@ -106,7 +139,7 @@ class Book(TimeStampedModel):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.title, allow_unicode=True)
+            self.slug = slugify(self.title_en or self.title_fa or self.title, allow_unicode=True)
         self.full_clean()
         super().save(*args, **kwargs)
 
