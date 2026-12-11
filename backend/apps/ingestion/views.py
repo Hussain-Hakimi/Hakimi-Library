@@ -8,7 +8,7 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status
@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from apps.accounts.permissions import IsAdministrator, IsEditorOrAdministrator, IsModeratorOrAdministrator, IsSuperAdministrator
 from apps.audit.models import AuditLog
 from apps.catalog.models import Author, Book, Category
-from .models import BookFile, BookUploadSession, BulkImport, BulkImportItem
+from .models import BookAsset, BookFile, BookUploadSession, BulkImport, BulkImportItem
 from .serializers import BookFileSerializer, BulkImportSerializer
 from botocore.exceptions import BotoCoreError, ClientError
 from .storage import (
@@ -27,9 +27,18 @@ from .storage import (
     sha256_object,
     storage_key,
     upload_url,
+    asset_storage_key,
+    asset_upload_url,
+    asset_signature,
+    asset_download_url,
+    asset_key_is_valid,
+    image_signature_matches,
 )
 
 MAX_FILE_BYTES = 100 * 1024 * 1024
+MAX_ASSET_BYTES = 10 * 1024 * 1024
+BOOK_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+BOOK_EVIDENCE_TYPES = BOOK_IMAGE_TYPES | {"application/pdf"}
 
 
 def audit(request, action, target, detail=None):
@@ -58,6 +67,16 @@ def _session_payload(session):
         "expires_at": session.expires_at.isoformat(),
         "book_id": session.finalized_book_id,
         "sha256": session.sha256,
+        "assets": [{
+            "public_id": str(asset.public_id),
+            "kind": asset.kind,
+            "filename": asset.original_filename,
+            "content_type": asset.content_type,
+            "size_bytes": asset.size_bytes,
+            "sha256": asset.sha256,
+            "status": asset.status,
+            "url": f"/api/books/media/{asset.public_id}/" if asset.kind == BookAsset.Kind.COVER and asset.status == BookAsset.Status.VERIFIED else "",
+        } for asset in session.assets.all()],
     }
 
 
@@ -281,6 +300,153 @@ def save_book_upload_metadata(request, pk):
             authors__name__in=author_names,
         ).distinct().values("id", "title")[:5])
     return Response({"session": _session_payload(session), "possible_duplicates": duplicates})
+
+@api_view(["POST"])
+@permission_classes([IsAdministrator])
+def authorize_book_asset_upload(request, pk):
+    session = _owned_session(request, pk)
+    if session.expires_at <= timezone.now() or session.status != BookUploadSession.Status.VERIFIED:
+        return Response({"detail": "Verify the PDF before uploading book assets."}, status=409)
+
+    kind = str(request.data.get("kind", "")).strip()
+    filename = PurePosixPath(str(request.data.get("filename", "")).replace("\\\\", "/")).name
+    content_type = str(request.data.get("content_type", "")).strip().lower()
+    if kind not in {BookAsset.Kind.COVER, BookAsset.Kind.RIGHTS_EVIDENCE}:
+        return Response({"detail": "Choose a valid asset type."}, status=400)
+    allowed_types = BOOK_IMAGE_TYPES if kind == BookAsset.Kind.COVER else BOOK_EVIDENCE_TYPES
+    if content_type not in allowed_types:
+        return Response({"detail": "Unsupported file type for this asset."}, status=400)
+    if not filename or len(filename) > 255:
+        return Response({"detail": "A valid filename is required."}, status=400)
+    try:
+        size = int(request.data.get("size_bytes"))
+    except (TypeError, ValueError):
+        return Response({"detail": "A valid file size is required."}, status=400)
+    if not 0 < size <= MAX_ASSET_BYTES:
+        return Response({"detail": "Book images and evidence files must be 1 byte to 10 MB."}, status=400)
+    if kind == BookAsset.Kind.COVER and session.assets.filter(kind=BookAsset.Kind.COVER).exists():
+        return Response({"detail": "A cover image is already attached to this upload session."}, status=409)
+    if kind == BookAsset.Kind.RIGHTS_EVIDENCE and session.assets.filter(kind=BookAsset.Kind.RIGHTS_EVIDENCE).count() >= 5:
+        return Response({"detail": "A maximum of five rights-evidence files is allowed."}, status=409)
+
+    key = asset_storage_key(filename, kind)
+    asset = BookAsset.objects.create(
+        session=session,
+        uploaded_by=request.user,
+        storage_key=key,
+        original_filename=filename,
+        content_type=content_type,
+        size_bytes=size,
+        kind=kind,
+        status=BookAsset.Status.UPLOADING,
+    )
+    try:
+        url = asset_upload_url(key, content_type)
+    except (ImproperlyConfigured, BotoCoreError, ClientError):
+        asset.delete()
+        return Response({"detail": "Private object storage is temporarily unavailable."}, status=503)
+    return Response({
+        "public_id": str(asset.public_id),
+        "upload_url": url,
+        "expires_in": 900,
+        "kind": kind,
+    }, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([IsAdministrator])
+def verify_book_asset_upload(request, pk, public_id):
+    session = _owned_session(request, pk)
+    if session.expires_at <= timezone.now() or session.status != BookUploadSession.Status.VERIFIED:
+        return Response({"detail": "This upload session is expired or not ready for assets."}, status=409)
+    asset = get_object_or_404(
+        BookAsset,
+        session=session,
+        public_id=public_id,
+        uploaded_by=request.user,
+    )
+    try:
+        metadata = head_object(asset.storage_key)
+        signature = asset_signature(asset.storage_key)
+        stored_size = metadata.get("ContentLength", 0)
+        signature_valid = (
+            signature.startswith(b"%PDF-")
+            if asset.content_type == "application/pdf"
+            else image_signature_matches(asset.content_type, signature)
+        )
+        if (
+            not asset_key_is_valid(asset.storage_key)
+            or metadata.get("ContentType") != asset.content_type
+            or stored_size != asset.size_bytes
+            or not 0 < stored_size <= MAX_ASSET_BYTES
+            or not signature_valid
+        ):
+            raise ValueError("The uploaded asset failed type, signature, or size validation.")
+        checksum = sha256_object(asset.storage_key)
+    except ValueError as exc:
+        asset.status = BookAsset.Status.FAILED
+        asset.failure_reason = str(exc)
+        asset.save(update_fields=["status", "failure_reason"])
+        return Response({"detail": str(exc)}, status=400)
+    except (ClientError, BotoCoreError):
+        return Response({"detail": "Uploaded asset could not be read from private storage."}, status=400)
+    except ImproperlyConfigured:
+        return Response({"detail": "Private object storage is not configured."}, status=503)
+
+    asset.status = BookAsset.Status.VERIFIED
+    asset.sha256 = checksum
+    asset.verified_at = timezone.now()
+    asset.failure_reason = ""
+    asset.save(update_fields=["status", "sha256", "verified_at", "failure_reason"])
+    audit(request, "verify_book_asset", asset, {"kind": asset.kind, "sha256": checksum})
+    return Response({
+        "public_id": str(asset.public_id),
+        "kind": asset.kind,
+        "filename": asset.original_filename,
+        "sha256": checksum,
+        "url": f"/api/books/media/{asset.public_id}/" if asset.kind == BookAsset.Kind.COVER else "",
+    })
+
+
+@api_view(["GET"])
+@permission_classes([IsSuperAdministrator])
+def admin_book_asset_download(request, public_id):
+    asset = get_object_or_404(
+        BookAsset,
+        public_id=public_id,
+        kind=BookAsset.Kind.RIGHTS_EVIDENCE,
+        status=BookAsset.Status.VERIFIED,
+        book__isnull=False,
+    )
+    try:
+        return redirect(asset_download_url(asset.storage_key, asset.content_type))
+    except (ClientError, BotoCoreError, ImproperlyConfigured):
+        return Response({"detail": "Evidence file is temporarily unavailable."}, status=503)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def book_cover_media(request, public_id):
+    asset = get_object_or_404(
+        BookAsset.objects.select_related("book"),
+        public_id=public_id,
+        kind=BookAsset.Kind.COVER,
+        status=BookAsset.Status.VERIFIED,
+        book__isnull=False,
+    )
+    book = asset.book
+    user = request.user
+    can_preview_private = (
+        user.is_authenticated and user.is_active and not user.is_suspended
+        and (user.is_superuser or user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN})
+    )
+    if not book.is_published and not can_preview_private:
+        return Response(status=404)
+    try:
+        return redirect(asset_download_url(asset.storage_key, asset.content_type))
+    except (ClientError, BotoCoreError, ImproperlyConfigured):
+        return Response({"detail": "Book cover is temporarily unavailable."}, status=503)
+
 
 @api_view(["POST"])
 @permission_classes([IsAdministrator])
