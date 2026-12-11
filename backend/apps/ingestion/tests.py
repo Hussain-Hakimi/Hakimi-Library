@@ -435,6 +435,8 @@ class BookAssetUploadTests(TestCase):
             )
         self.assertEqual(verified.status_code, 200, verified.content)
         self.assertEqual(verified.json()["kind"], BookAsset.Kind.COVER)
+        self.session.metadata = {"title": "Cover asset test book", "authors": ["Test Author"], "language": "en"}
+        self.session.save(update_fields=["metadata"])
 
         finalized = self.client.post(
             reverse("finalize-book-upload-session", kwargs={"pk": self.session.pk}),
@@ -466,6 +468,8 @@ class BookAssetUploadTests(TestCase):
                 reverse("verify-book-asset-upload", kwargs={"pk": self.session.pk, "public_id": public_id})
             )
         self.assertEqual(verified.status_code, 200, verified.content)
+        self.session.metadata = {"title": "Evidence asset test book", "authors": ["Test Author"], "language": "en"}
+        self.session.save(update_fields=["metadata"])
         finalized = self.client.post(reverse("finalize-book-upload-session", kwargs={"pk": self.session.pk}))
         self.assertEqual(finalized.status_code, 201, finalized.content)
         book = Book.objects.get(pk=finalized.json()["book_id"])
