@@ -19,11 +19,19 @@ class Command(BaseCommand):
             expires_at__lte=timezone.now()
         ).exclude(status=BookUploadSession.Status.FINALIZED)
         checked = deleted = errors = 0
+
+        def delete_if_present(key):
+            try:
+                delete_object(key)
+            except ClientError as exc:
+                code = exc.response.get("Error", {}).get("Code", "")
+                if code not in {"404", "NoSuchKey", "NotFound"}:
+                    raise
+
         for session in sessions.iterator():
             checked += 1
             if not options["apply"]:
                 continue
-            # Only delete keys created by this feature; never touch finalized book keys.
             if not session.storage_key.startswith("book-staging/"):
                 errors += 1
                 self.stderr.write(f"Refusing unexpected storage key for session {session.pk}.")
@@ -31,20 +39,12 @@ class Command(BaseCommand):
             try:
                 for asset in session.assets.all():
                     if not asset_key_is_valid(asset.storage_key):
-                        errors += 1
-                        self.stderr.write(f"Refusing unexpected asset storage key for session {session.pk}.")
-                        continue
-                    delete_object(asset.storage_key)
-                delete_object(session.storage_key)
-            except ClientError as exc:
-                code = exc.response.get("Error", {}).get("Code", "")
-                if code not in {"404", "NoSuchKey", "NotFound"}:
-                    errors += 1
-                    self.stderr.write(f"Could not delete staging object for session {session.pk}.")
-                    continue
-            except (BotoCoreError, ImproperlyConfigured):
+                        raise ValueError("Refusing an asset outside the book-assets namespace.")
+                    delete_if_present(asset.storage_key)
+                delete_if_present(session.storage_key)
+            except (ValueError, ClientError, BotoCoreError, ImproperlyConfigured):
                 errors += 1
-                self.stderr.write(f"Storage unavailable for session {session.pk}; it was retained.")
+                self.stderr.write(f"Storage cleanup failed for session {session.pk}; its database records were retained.")
                 continue
             session.delete()
             deleted += 1
