@@ -40,7 +40,7 @@ export default function UploadManagementPage() {
   const [titleFa, setTitleFa] = useState("");
   const [authorsFa, setAuthorsFa] = useState("");
   const [originalTitle, setOriginalTitle] = useState("");
-  const [originalLanguage, setOriginalLanguage] = useState("en");
+  const [originalLanguage, setOriginalLanguage] = useState("");
   const [edition, setEdition] = useState("");
   const [isbn10, setIsbn10] = useState("");
   const [isbn13, setIsbn13] = useState("");
@@ -78,7 +78,7 @@ export default function UploadManagementPage() {
     setPublisher(String(meta.publisher || ""));
     setCoverImageUrl(String(meta.cover_image_url || ""));
     setOriginalTitle(String(meta.original_title || ""));
-    setOriginalLanguage(String(meta.original_language || "en"));
+    setOriginalLanguage(String(meta.original_language || ""));
     setEdition(String(meta.edition || ""));
     setIsbn10(String(meta.isbn10 || ""));
     setIsbn13(String(meta.isbn13 || ""));
@@ -423,7 +423,7 @@ export default function UploadManagementPage() {
         <label>{en ? "Language *" : "زبان *"}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
         <label>{en ? "Categories" : "دسته‌بندی‌ها"}<select multiple value={categoryIds.map(String)} onChange={event => setCategoryIds(Array.from(event.target.selectedOptions, option => Number(option.value)))}>{categories.map(category => <option key={category.id} value={category.id}>{en ? (category.name_en || category.name) : (category.name_fa || category.name)}</option>)}</select></label>
         <label>{en ? "Original title" : "عنوان اصلی"}<input value={originalTitle} onChange={event => setOriginalTitle(event.target.value)} maxLength={500} /></label>
-        <label>{en ? "Original language" : "زبان اصلی"}<select value={originalLanguage} onChange={event => setOriginalLanguage(event.target.value)}><option value="en">English</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="ar">Arabic</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
+        <label>{en ? "Original language" : "زبان اصلی"}<select value={originalLanguage} onChange={event => setOriginalLanguage(event.target.value)}><option value="">{en ? "Not specified" : "مشخص نشده"}</option><option value="en">English</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="ar">Arabic</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
         <label>{en ? "Publication year" : "سال انتشار"}<input type="number" min="1000" max={new Date().getFullYear() + 1} value={publicationYear} onChange={event => setPublicationYear(event.target.value)} /></label>
         <label>{en ? "Publisher" : "ناشر"}<input value={publisher} onChange={event => setPublisher(event.target.value)} maxLength={255} /></label>
         <label>{en ? "Edition" : "ویرایش"}<input value={edition} onChange={event => setEdition(event.target.value)} maxLength={120} /></label>
@@ -503,7 +503,7 @@ export default function UploadManagementPage() {
               <label>{en ? "Authors in Persian (comma-separated)" : "نویسندگان فارسی"}<input name="authors_fa" defaultValue={book.authors.map(author => author.name_fa || "").join(", ")} dir="rtl" /></label>
               <label>{en ? "Book language" : "زبان کتاب"}<select name="language" defaultValue={book.language}><option value="fa">Persian / Dari</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">Multilingual</option><option value="other">Other</option></select></label>
               <label>{en ? "Original title" : "عنوان اصلی"}<input name="original_title" defaultValue={book.original_title} /></label>
-              <label>{en ? "Original language" : "زبان اصلی"}<input name="original_language" defaultValue={book.original_language} /></label>
+              <label>{en ? "Original language" : "زبان اصلی"}<select name="original_language" defaultValue={book.original_language || ""}><option value="">{en ? "Not specified" : "مشخص نشده"}</option><option value="en">English</option><option value="fa">Persian / Dari</option><option value="ar">Arabic</option><option value="multi">Multilingual</option><option value="other">Other</option></select></label>
               <label>{en ? "Publication year" : "سال انتشار"}<input name="publication_year" type="number" defaultValue={book.publication_year || ""} /></label>
               <label>{en ? "Publisher" : "ناشر"}<input name="publisher" defaultValue={book.publisher} /></label>
               <label>{en ? "Edition" : "ویرایش"}<input name="edition" defaultValue={book.edition} /></label>
