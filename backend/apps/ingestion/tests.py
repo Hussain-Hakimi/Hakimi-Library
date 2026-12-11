@@ -125,3 +125,114 @@ class PdfUploadIntegrityTests(TestCase):
             call_command("reconcile_book_uploads", stdout=StringIO())
 
         self.assertTrue(BookFile.objects.filter(pk=self.file.pk).exists())
+
+
+class PdfFirstBookPublishingTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="book-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        self.editor = User.objects.create_user(
+            username="book-editor", password="a-secure-password", role=User.Role.EDITOR
+        )
+        self.client.force_login(self.admin)
+
+    def test_only_administrators_can_create_pdf_first_sessions(self):
+        self.client.force_login(self.editor)
+        response = self.client.post(
+            reverse("create-book-upload-session"),
+            {"filename": "first-book.pdf", "size_bytes": 5},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_session_rejects_non_pdf_and_oversized_files(self):
+        bad_type = self.client.post(
+            reverse("create-book-upload-session"),
+            {"filename": "book.exe", "size_bytes": 5},
+            content_type="application/json",
+        )
+        too_large = self.client.post(
+            reverse("create-book-upload-session"),
+            {"filename": "book.pdf", "size_bytes": 100 * 1024 * 1024 + 1},
+            content_type="application/json",
+        )
+        self.assertEqual(bad_type.status_code, 400)
+        self.assertEqual(too_large.status_code, 400)
+
+    def test_verified_pdf_can_be_finalized_once_without_reupload(self):
+        from .models import BookUploadSession
+        from apps.catalog.models import Author
+        from .models import BookFile
+
+        session = BookUploadSession.objects.create(
+            created_by=self.admin,
+            storage_key="book-staging/test-id/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            sha256="a" * 64,
+            status=BookUploadSession.Status.VERIFIED,
+            verified_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=7),
+            metadata={
+                "title": "PDF First Book",
+                "authors": ["Writer One", "Writer Two"],
+                "language": "fa",
+                "category_ids": [],
+                "description": "A test book",
+                "publication_year": 2024,
+                "publisher": "Test Press",
+                "cover_image_url": "",
+            },
+        )
+
+        first = self.client.post(reverse("finalize-book-upload-session", kwargs={"pk": session.pk}))
+        second = self.client.post(reverse("finalize-book-upload-session", kwargs={"pk": session.pk}))
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json()["book_id"], second.json()["book_id"])
+        book = Book.objects.get(pk=first.json()["book_id"])
+        self.assertFalse(book.is_published)
+        self.assertFalse(book.is_readable)
+        self.assertFalse(book.is_downloadable)
+        self.assertEqual(book.rights_status, Book.RightsStatus.UNKNOWN)
+        self.assertEqual(book.rights_review_status, Book.ReviewStatus.PENDING)
+        self.assertEqual(book.authors.count(), 2)
+        attached_file = BookFile.objects.get(book=book)
+        self.assertEqual(attached_file.storage_key, session.storage_key)
+        self.assertEqual(attached_file.sha256, "a" * 64)
+        self.assertEqual(Book.objects.count(), 1)
+
+    def test_finalization_requires_verified_pdf(self):
+        from .models import BookUploadSession
+
+        session = BookUploadSession.objects.create(
+            created_by=self.admin,
+            storage_key="book-staging/unverified/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            status=BookUploadSession.Status.UPLOADING,
+            expires_at=timezone.now() + timedelta(days=7),
+            metadata={"title": "Not verified", "authors": ["Writer"], "language": "fa"},
+        )
+        response = self.client.post(reverse("finalize-book-upload-session", kwargs={"pk": session.pk}))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(Book.objects.count(), 0)
+
+    def test_upload_sessions_are_private_to_their_creator(self):
+        from .models import BookUploadSession
+
+        session = BookUploadSession.objects.create(
+            created_by=self.admin,
+            storage_key="book-staging/private/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        other_admin = User.objects.create_user(
+            username="other-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        self.client.force_login(other_admin)
+        response = self.client.get(reverse("get-book-upload-session", kwargs={"pk": session.pk}))
+        self.assertEqual(response.status_code, 404)
