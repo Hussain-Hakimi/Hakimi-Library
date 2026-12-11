@@ -12,7 +12,7 @@ class CatalogModelTests(TestCase):
             book.full_clean()
 
     def test_approved_book_still_requires_verified_private_file_to_publish(self):
-        book = Book(title="Approved but missing file", is_published=True, rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED)
+        book = Book(title="Approved but missing file", is_published=True, rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED, distribution_permission=Book.DistributionPermission.NOT_REQUIRED)
         with self.assertRaises(ValidationError):
             book.full_clean()
 
@@ -21,7 +21,7 @@ class CatalogApiTests(TestCase):
     def setUp(self):
         author = Author.objects.create(name="Simin Daneshvar")
         category = Category.objects.create(name="Novel")
-        self.book = Book.objects.create(title="Savushun", slug="savushun", rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED)
+        self.book = Book.objects.create(title="Savushun", slug="savushun", rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED, distribution_permission=Book.DistributionPermission.NOT_REQUIRED)
         from apps.ingestion.models import BookFile
         BookFile.objects.create(book=self.book, storage_key="books/test/savushun.pdf", original_filename="savushun.pdf", status=BookFile.UploadStatus.VERIFIED)
         self.book.is_published = True
