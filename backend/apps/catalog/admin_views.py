@@ -8,7 +8,7 @@ from apps.accounts.models import User
 from apps.accounts.permissions import IsAdministrator,IsEditorOrAdministrator
 from apps.audit.models import AuditLog
 from .models import Book,Category
-from .serializers import BookListSerializer,CategorySerializer
+from .serializers import AdminBookSerializer, BookListSerializer,CategorySerializer
 
 def audit(request,action,target,detail=None): AuditLog.objects.create(actor=request.user,action=action,target_type=target.__class__.__name__,target_id=str(target.pk),detail=detail or {})
 
@@ -21,7 +21,7 @@ def admin_dashboard(request):
 @permission_classes([IsEditorOrAdministrator])
 def admin_books(request):
     if request.method == "GET":
-        return Response(BookListSerializer(
+        return Response(AdminBookSerializer(
             Book.objects.all().prefetch_related("authors", "categories")[:100],
             many=True,
         ).data)
@@ -49,7 +49,7 @@ def admin_books(request):
         setattr(book, key, value)
     book.save()
     audit(request, "update_book_publication", book, changes)
-    return Response(BookListSerializer(book).data)
+    return Response(AdminBookSerializer(book).data)
 
 @api_view(["GET", "POST", "PATCH", "DELETE"])
 @permission_classes([IsAdministrator])
