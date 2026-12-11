@@ -158,6 +158,7 @@ export default function UploadManagementPage() {
           method: "POST", body: JSON.stringify({ filename: file.name, size_bytes: file.size }),
         });
         setSession(activeSession);
+        setAvailableSessions(current => [activeSession as UploadSession, ...current.filter(item => item.id !== activeSession?.id)]);
         if (!title.trim() && !titleFa.trim()) {
           const suggested = file.name.replace(/\\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
           if (/[\u0600-\u06FF]/.test(suggested)) setTitleFa(suggested); else setTitle(suggested);
@@ -180,6 +181,7 @@ export default function UploadManagementPage() {
       });
       const verified = await api<UploadSession>(`/admin/book-upload-sessions/${activeSession.id}/verify/`, { method: "POST" });
       setSession(verified); setStep(2); setProgress(100);
+      setAvailableSessions(current => current.map(item => item.id === verified.id ? verified : item));
       if (verified.metadata?.page_count) setPageCount(String(verified.metadata.page_count));
       setMessage(en ? "PDF uploaded and integrity-checked successfully." : "فایل PDF با موفقیت بارگذاری و بررسی صحت شد.");
     } catch (error) {
@@ -221,6 +223,7 @@ export default function UploadManagementPage() {
         body: JSON.stringify(buildMetadataPayload()),
       });
       setSession(result.session);
+      setAvailableSessions(current => current.map(item => item.id === result.session.id ? result.session : item));
       setMessage(en ? "Draft details saved. You can safely return and continue later." : "پیش‌نویس اطلاعات ذخیره شد؛ می‌توانید بعداً ادامه دهید.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (en ? "Could not save draft." : "ذخیرهٔ پیش‌نویس انجام نشد."));
@@ -235,7 +238,9 @@ export default function UploadManagementPage() {
         method: "PATCH",
         body: JSON.stringify(buildMetadataPayload()),
       });
-      setSession(result.session); setDuplicates(result.possible_duplicates); setStep(3);
+      setSession(result.session);
+      setAvailableSessions(current => current.map(item => item.id === result.session.id ? result.session : item));
+      setDuplicates(result.possible_duplicates); setStep(3);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (en ? "Could not save book details." : "ذخیرهٔ اطلاعات کتاب انجام نشد."));
     } finally { setSaving(false); }
@@ -252,6 +257,7 @@ export default function UploadManagementPage() {
       });
       const result = await api<{ book_id: number }> (`/admin/book-upload-sessions/${session.id}/finalize/`, { method: "POST" });
       window.localStorage.removeItem("bargdanesh-book-upload-session");
+      setAvailableSessions(current => current.filter(item => item.id !== session.id));
       setSession(null); setStep(1); setTitle(""); setTitleFa(""); setAuthors(""); setAuthorsFa(""); setDescription(""); setCoverAsset(null); setRightsEvidenceAssets([]); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
       if (role === "super_admin") {
         const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
@@ -338,6 +344,15 @@ export default function UploadManagementPage() {
     {["super_admin", "admin"].includes(role) && <section className="upload-panel" dir={en ? "ltr" : "rtl"}>
       <h2>{en ? "New book — guided upload" : "کتاب جدید — بارگذاری مرحله‌ای"}</h2>
       <p>{en ? "Upload the PDF first. Add its details after the file is safely verified." : "ابتدا فایل PDF را بارگذاری کنید؛ پس از تأیید صحت فایل، اطلاعات کتاب را وارد کنید."}</p>
+      {availableSessions.length > 1 && <div className="upload-session-list">
+        <h3>{en ? "Other unfinished uploads (available on your other devices too)" : "بارگذاری‌های ناتمام دیگر (در دستگاه‌های دیگر شما نیز موجود است)"}</h3>
+        {availableSessions.filter(item => item.id !== session?.id).map(item => (
+          <button type="button" className="button secondary" key={item.id} onClick={() => {
+            applyUploadSession(item);
+            window.localStorage.setItem("bargdanesh-book-upload-session", String(item.id));
+          }}>{item.filename} · {item.status}</button>
+        ))}
+      </div>}
       <div className="admin-main-actions" aria-label={en ? "Upload steps" : "مراحل بارگذاری"}>
         <span className="button secondary">{step >= 1 ? "1 ✓ " : "1"} {en ? "PDF" : "فایل PDF"}</span>
         <span className="button secondary">{step >= 2 ? "2 ✓ " : "2"} {en ? "Details" : "اطلاعات"}</span>
