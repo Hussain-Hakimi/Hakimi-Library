@@ -33,7 +33,7 @@ def admin_books(request):
     if changes and not is_super_admin:
         return Response({"detail": "Only a Super Administrator may publish or change reader access."}, status=403)
 
-    if changes.get("is_published") is True:
+    if changes.get("is_published") is True and not book.is_published:
         if book.distribution_permission not in {
             Book.DistributionPermission.GRANTED,
             Book.DistributionPermission.NOT_REQUIRED,
