@@ -14,7 +14,15 @@ from apps.audit.models import AuditLog
 from apps.catalog.models import Author, Book
 from .models import BookFile, BulkImport, BulkImportItem
 from .serializers import BookFileSerializer, BulkImportSerializer
-from .storage import head_object, pdf_signature, storage_key, upload_url
+from botocore.exceptions import BotoCoreError, ClientError
+from .storage import (
+    delete_object,
+    head_object,
+    pdf_signature,
+    sha256_object,
+    storage_key,
+    upload_url,
+)
 
 MAX_FILE_BYTES = 100 * 1024 * 1024
 
@@ -56,26 +64,43 @@ def verify_upload(request, pk):
     try:
         metadata = head_object(item.storage_key)
         signature = pdf_signature(item.storage_key)
-    except Exception:
+        checksum = sha256_object(item.storage_key)
+    except (ClientError, BotoCoreError, ImproperlyConfigured):
         item.status = BookFile.UploadStatus.FAILED
-        item.failure_reason = "Object was not found in private storage."
+        item.failure_reason = "Object could not be read from private storage."
         item.save(update_fields=["status", "failure_reason"])
         return Response(BookFileSerializer(item).data, status=400)
-    if metadata.get("ContentType") != "application/pdf" or metadata.get("ContentLength", 0) > MAX_FILE_BYTES or not signature.startswith(b"%PDF-"):
+
+    stored_size = metadata.get("ContentLength", 0)
+    if (
+        metadata.get("ContentType") != "application/pdf"
+        or not 0 < stored_size <= MAX_FILE_BYTES
+        or stored_size != item.size_bytes
+        or not signature.startswith(b"%PDF-")
+    ):
         item.status = BookFile.UploadStatus.FAILED
-        item.failure_reason = "Storage object failed PDF type or size validation."
+        item.failure_reason = "Storage object failed PDF type, signature, or size validation."
         item.save(update_fields=["status", "failure_reason"])
         return Response(BookFileSerializer(item).data, status=400)
+
     item.status = BookFile.UploadStatus.VERIFIED
-    item.size_bytes = metadata["ContentLength"]
+    item.size_bytes = stored_size
+    item.sha256 = checksum
     item.verified_at = timezone.now()
-    item.save(update_fields=["status", "size_bytes", "verified_at"])
+    item.failure_reason = ""
+    item.save(
+        update_fields=[
+            "status",
+            "size_bytes",
+            "sha256",
+            "verified_at",
+            "failure_reason",
+        ]
+    )
     audit(request, "verify_upload", item)
     return Response(BookFileSerializer(item).data)
 
 
-@api_view(["POST"])
-@permission_classes([IsEditorOrAdministrator])
 def import_csv(request):
     source = request.data.get("csv", "")
     filename = request.data.get("filename", "metadata.csv")
