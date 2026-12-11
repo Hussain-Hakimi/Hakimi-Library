@@ -26,6 +26,7 @@ from .serializers import (
 from .storage import (
     article_object_prefix,
     article_object_signature,
+    article_object_sha256,
     article_storage_key,
     article_upload_url,
     head_article_object,
@@ -458,23 +459,27 @@ def admin_article_media_verify(request, public_id):
     try:
         metadata = head_article_object(media.storage_key)
         signature = article_object_signature(media.storage_key)
+        checksum = article_object_sha256(media.storage_key)
     except (ClientError, BotoCoreError):
-        return Response({"detail": "Uploaded image was not found in storage."}, status=400)
+        return Response({"detail": "Uploaded image could not be read from storage."}, status=400)
     except ImproperlyConfigured as exc:
         return Response({"detail": str(exc)}, status=503)
+
+    stored_size = metadata.get("ContentLength", 0)
     if (
         not article_object_prefix(media.storage_key)
-        or metadata.get("ContentLength") != media.size_bytes
-        or metadata.get("ContentLength", 0) > MAX_IMAGE_BYTES
+        or stored_size != media.size_bytes
+        or not 0 < stored_size <= MAX_IMAGE_BYTES
         or metadata.get("ContentType") != media.content_type
         or not image_type_matches(media.content_type, signature)
     ):
         return Response(
-            {"detail": "Storage image failed type or size validation."},
+            {"detail": "Storage image failed type, signature, or size validation."},
             status=400,
         )
+    media.sha256 = checksum
     media.verified = True
-    media.save(update_fields=["verified"])
+    media.save(update_fields=["sha256", "verified"])
     audit(request, "article_media_verify", media.article, {"media_id": str(media.public_id)})
     return Response(
         {
