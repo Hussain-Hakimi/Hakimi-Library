@@ -34,3 +34,8 @@ class CanPublishArticles(HasLibraryRole):
         if request.user.is_superuser or request.user.role in {User.Role.SUPER_ADMIN, User.Role.ADMIN}:
             return True
         return bool(request.user.can_publish_articles)
+
+
+class IsSuperAdministrator(HasLibraryRole):
+    """Only a Super Admin (or Django superuser) may approve rights or publish books."""
+    allowed_roles = {User.Role.SUPER_ADMIN}
