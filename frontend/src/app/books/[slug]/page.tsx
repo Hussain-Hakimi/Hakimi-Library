@@ -31,6 +31,7 @@ export default async function BookDetailPage({ params }: Readonly<{ params: Prom
           {book.isbn13 && <div><dt>ISBN-13</dt><dd>{book.isbn13}</dd></div>}
           {book.isbn10 && <div><dt>ISBN-10</dt><dd>{book.isbn10}</dd></div>}
           {book.original_title && <div><dt>{en ? "Original title" : "عنوان اصلی"}</dt><dd>{book.original_title}</dd></div>}
+          {book.original_language && <div><dt>{en ? "Original language" : "زبان اصلی"}</dt><dd>{book.original_language}</dd></div>}
           {book.license_name && <div><dt>{en ? "License" : "مجوز"}</dt><dd>{book.license_name}</dd></div>}
         </dl>
         {book.is_readable ? <Link className="button primary" href={`/read/${book.slug}`}>{en ? "Read book" : "خواندن کتاب"}</Link> : <p className="access-note">{en ? "This work is currently available for catalog information only." : "این اثر در حال حاضر تنها برای مشاهدهٔ اطلاعات کتابخانه‌ای در دسترس است."}</p>}
