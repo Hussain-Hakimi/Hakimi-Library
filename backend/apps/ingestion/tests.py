@@ -270,7 +270,7 @@ class BilingualBookMetadataTests(TestCase):
             "publication_year": 2026,
             "publisher": "Test Publisher",
             "edition": "Second edition",
-            "isbn13": "9781234567890",
+            "isbn13": "9780306406157",
             "page_count": 320,
             "short_description": "A short bilingual description.",
             "keywords": ["habits", "personal development"],
