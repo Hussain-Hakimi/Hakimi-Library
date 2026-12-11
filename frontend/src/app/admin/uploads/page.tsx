@@ -7,10 +7,11 @@ import { useLocale } from "@/i18n/locale-context";
 
 type ImportItem = { id: number; row_number: number; filename: string; status: string; error_message: string; book: number | null };
 type Import = { id: number; summary: Record<string, number>; items: ImportItem[] };
-type UploadSession = { id: number; filename: string; size_bytes: number; status: string; metadata: Record<string, unknown>; failure_reason: string; expires_at: string; book_id: number | null; sha256: string };
+type BookAssetUpload = { public_id: string; kind: "cover" | "rights_evidence"; filename: string; content_type: string; size_bytes: number; sha256: string; status: string; url: string };
+type UploadSession = { id: number; filename: string; size_bytes: number; status: string; metadata: Record<string, unknown>; failure_reason: string; expires_at: string; book_id: number | null; sha256: string; assets?: BookAssetUpload[] };
 type Category = { id: number; name: string; name_en: string; name_fa: string };
 type Duplicate = { id: number; title: string };
-type RightsBook = { id: number; title: string; title_en: string; title_fa: string; authors: { name: string; name_en: string; name_fa: string }[]; rights_status: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; rights_review_notes: string; has_verified_file: boolean };
+type RightsBook = { id: number; title: string; title_en: string; title_fa: string; authors: { name: string; name_en: string; name_fa: string }[]; rights_status: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; rights_review_notes: string; evidence_files: { public_id: string; filename: string; content_type: string; size_bytes: number; sha256: string; download_url: string }[]; has_verified_file: boolean };
 type AdminBook = { id: number; title: string; title_en: string; title_fa: string; is_published: boolean; is_readable: boolean; is_downloadable: boolean; rights_review_status: string; rights_status: string; distribution_permission: string; has_verified_file: boolean };
 
 export default function UploadManagementPage() {
@@ -49,6 +50,9 @@ export default function UploadManagementPage() {
   const [distributionPermission, setDistributionPermission] = useState("unknown");
   const [permissionSource, setPermissionSource] = useState("");
   const [rightsEvidenceUrl, setRightsEvidenceUrl] = useState("");
+  const [coverAsset, setCoverAsset] = useState<BookAssetUpload | null>(null);
+  const [rightsEvidenceAssets, setRightsEvidenceAssets] = useState<BookAssetUpload[]>([]);
+  const [assetUploading, setAssetUploading] = useState(false);
   const [duplicates, setDuplicates] = useState<Duplicate[]>([]);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -60,6 +64,8 @@ export default function UploadManagementPage() {
         api<UploadSession>(`/admin/book-upload-sessions/${savedId}/`).then(saved => {
           setSession(saved);
           setStep(saved.status === "verified" ? 2 : 1);
+          setCoverAsset((saved.assets || []).find(asset => asset.kind === "cover" && asset.status === "verified") || null);
+          setRightsEvidenceAssets((saved.assets || []).filter(asset => asset.kind === "rights_evidence" && asset.status === "verified"));
           const meta = saved.metadata || {};
           const legacyTitle = String(meta.title || "");
           const legacyTitleIsPersian = /[\u0600-\u06FF]/.test(legacyTitle);
@@ -167,6 +173,28 @@ export default function UploadManagementPage() {
   }
 
 
+  async function uploadBookAsset(file: File, kind: "cover" | "rights_evidence") {
+    if (!session) { setMessage(en ? "Upload and verify the PDF before adding assets." : "پیش از افزودن فایل جانبی، PDF را تأیید کنید."); return; }
+    const contentType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+    setAssetUploading(true);
+    try {
+      const ticket = await api<{ public_id: string; upload_url: string }>("/admin/book-upload-sessions/" + session.id + "/assets/authorize/", {
+        method: "POST", body: JSON.stringify({ kind, filename: file.name, size_bytes: file.size, content_type: contentType }),
+      });
+      const uploaded = await fetch(ticket.upload_url, { method: "PUT", headers: { "Content-Type": contentType }, body: file });
+      if (!uploaded.ok) throw new Error(en ? "Direct upload to private storage failed." : "بارگذاری مستقیم در فضای خصوصی ناموفق بود.");
+      const verified = await api<BookAssetUpload>("/admin/book-upload-sessions/" + session.id + "/assets/" + ticket.public_id + "/verify/", { method: "POST" });
+      setSession(current => current ? { ...current, assets: [...(current.assets || []), verified] } : current);
+      if (kind === "cover") setCoverAsset(verified); else setRightsEvidenceAssets(current => [...current, verified]);
+      setMessage(en ? file.name + " uploaded and verified." : file.name + " بارگذاری و تأیید شد.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Book asset upload failed." : "بارگذاری فایل جانبی انجام نشد.")); }
+    finally { setAssetUploading(false); }
+  }
+
+  async function uploadRightsEvidence(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files || []); event.target.value = "";
+    for (const file of files) await uploadBookAsset(file, "rights_evidence");
+  }
   async function saveBookDraft() {
     if (!session) return;
     setSaving(true);
@@ -207,7 +235,7 @@ export default function UploadManagementPage() {
       });
       const result = await api<{ book_id: number }> (`/admin/book-upload-sessions/${session.id}/finalize/`, { method: "POST" });
       window.localStorage.removeItem("bargdanesh-book-upload-session");
-      setSession(null); setStep(1); setTitle(""); setAuthors(""); setDescription(""); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
+      setSession(null); setStep(1); setTitle(""); setTitleFa(""); setAuthors(""); setAuthorsFa(""); setDescription(""); setCoverAsset(null); setRightsEvidenceAssets([]); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
       if (role === "super_admin") {
         const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
         const updatedBooks = await api<AdminBook[]>("/admin/books/");
@@ -333,7 +361,15 @@ export default function UploadManagementPage() {
         <label>{en ? "Distribution permission" : "وضعیت اجازه توزیع"}<select value={distributionPermission} onChange={event => setDistributionPermission(event.target.value)}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="pending">{en ? "Pending" : "در انتظار"}</option><option value="granted">{en ? "Granted" : "داده شده"}</option><option value="not_granted">{en ? "Not granted" : "داده نشده"}</option><option value="not_required">{en ? "Not required (evidence needed)" : "نیاز نیست (مدرک لازم است)"}</option></select></label>
         <label>{en ? "Permission / licence source" : "منبع اجازه یا مجوز"}<input value={permissionSource} onChange={event => setPermissionSource(event.target.value)} maxLength={500} /></label>
         <label>{en ? "Rights evidence URL" : "نشانی مدرک حقوق نشر"}<input type="url" value={rightsEvidenceUrl} onChange={event => setRightsEvidenceUrl(event.target.value)} placeholder="https://…" /></label>
-        <label>{en ? "Cover image URL (optional)" : "نشانی تصویر جلد (اختیاری)"}<input type="url" value={coverImageUrl} onChange={event => setCoverImageUrl(event.target.value)} placeholder="https://…" /></label>
+        <label>{en ? "Upload cover image (JPG, PNG, WebP · max 10 MB)" : "بارگذاری تصویر جلد (JPG، PNG، WebP · حداکثر ۱۰ مگابایت)"}
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={assetUploading || !!coverAsset} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadBookAsset(file, "cover"); }} />
+        </label>
+        {coverAsset && <p>{en ? "Verified cover" : "جلد تأییدشده"}: {coverAsset.filename}</p>}
+        <label>{en ? "Or cover image URL (optional fallback)" : "یا نشانی تصویر جلد (اختیاری)"}<input type="url" value={coverImageUrl} onChange={event => setCoverImageUrl(event.target.value)} placeholder="https://…" /></label>
+        <label>{en ? "Upload rights evidence (PDF/JPG/PNG/WebP · max 10 MB each)" : "بارگذاری مدرک حقوق نشر (PDF/JPG/PNG/WebP · حداکثر ۱۰ مگابایت)"}
+          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple disabled={assetUploading || rightsEvidenceAssets.length >= 5} onChange={uploadRightsEvidence} />
+        </label>
+        {rightsEvidenceAssets.map(asset => <p key={asset.public_id}>{en ? "Verified evidence" : "مدرک تأییدشده"}: {asset.filename}</p>}
         <p>{en ? "Metadata suggestions must be checked by the administrator. The filename is not treated as verified book metadata." : "اطلاعات کتاب باید توسط مدیر بررسی شود؛ نام فایل به‌عنوان اطلاعات تأییدشده در نظر گرفته نمی‌شود."}</p>
         <button type="button" className="button secondary" disabled={saving} onClick={saveBookDraft}>{en ? "Save draft and continue later" : "ذخیرهٔ پیش‌نویس و ادامه در آینده"}</button>
         <button type="button" disabled={saving || !(title.trim() || titleFa.trim()) || !(authors.trim() || authorsFa.trim())} onClick={saveBookMetadata}>{saving ? (en ? "Saving…" : "در حال ذخیره…") : (en ? "Save details and review" : "ذخیره و بازبینی")}</button>
@@ -361,7 +397,7 @@ export default function UploadManagementPage() {
     </section>}
     {role === "super_admin" && <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
       {rights.length ? rights.map(book => <form key={book.id} className="rights-card" onSubmit={event => approve(event, book)}>
-        <div><strong>{book.title}</strong><p>{book.authors.map(author => en ? (author.name_en || author.name) : (author.name_fa || author.name)).join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p></div>
+        <div><strong>{book.title}</strong><p>{book.authors.map(author => en ? (author.name_en || author.name) : (author.name_fa || author.name)).join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p>{book.evidence_files?.map(file => <p key={file.public_id}><a href={file.download_url}>{file.filename}</a> · {(file.size_bytes / 1024).toFixed(0)} KB</p>)}</div>
         <select name="rights_status" defaultValue={book.rights_status}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="public_domain">{en ? "Public domain" : "مالکیت عمومی"}</option><option value="open_access">{en ? "Open access" : "دسترسی باز"}</option><option value="creative_commons">Creative Commons</option><option value="permission_granted">{en ? "Explicit permission" : "اجازهٔ صریح"}</option><option value="restricted">{en ? "Restricted" : "محدود"}</option></select>
         <select name="distribution_permission" defaultValue={book.distribution_permission}><option value="unknown">{en ? "Unknown permission" : "اجازه نامشخص"}</option><option value="pending">{en ? "Permission pending" : "اجازه در انتظار"}</option><option value="granted">{en ? "Permission granted" : "اجازه داده شده"}</option><option value="not_granted">{en ? "Not granted" : "اجازه داده نشده"}</option><option value="not_required">{en ? "Not required" : "نیاز نیست"}</option></select>
         <input name="permission_source" placeholder={en ? "Licence / permission basis" : "مبنای مجوز یا اجازه"} defaultValue={book.permission_source} />
