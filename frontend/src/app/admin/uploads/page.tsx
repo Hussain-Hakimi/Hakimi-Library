@@ -204,6 +204,7 @@ export default function UploadManagementPage() {
       if (!uploaded.ok) throw new Error(en ? "Direct upload to private storage failed." : "بارگذاری مستقیم در فضای خصوصی ناموفق بود.");
       const verified = await api<BookAssetUpload>("/admin/book-upload-sessions/" + session.id + "/assets/" + ticket.public_id + "/verify/", { method: "POST" });
       setSession(current => current ? { ...current, assets: [...(current.assets || []), verified] } : current);
+      setAvailableSessions(current => current.map(item => item.id === session.id ? { ...item, assets: [...(item.assets || []), verified] } : item));
       if (kind === "cover") setCoverAsset(verified); else setRightsEvidenceAssets(current => [...current, verified]);
       setMessage(en ? file.name + " uploaded and verified." : file.name + " بارگذاری و تأیید شد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Book asset upload failed." : "بارگذاری فایل جانبی انجام نشد.")); }
@@ -344,7 +345,7 @@ export default function UploadManagementPage() {
     {["super_admin", "admin"].includes(role) && <section className="upload-panel" dir={en ? "ltr" : "rtl"}>
       <h2>{en ? "New book — guided upload" : "کتاب جدید — بارگذاری مرحله‌ای"}</h2>
       <p>{en ? "Upload the PDF first. Add its details after the file is safely verified." : "ابتدا فایل PDF را بارگذاری کنید؛ پس از تأیید صحت فایل، اطلاعات کتاب را وارد کنید."}</p>
-      {availableSessions.length > 1 && <div className="upload-session-list">
+      {availableSessions.some(item => item.id !== session?.id) && <div className="upload-session-list">
         <h3>{en ? "Other unfinished uploads (available on your other devices too)" : "بارگذاری‌های ناتمام دیگر (در دستگاه‌های دیگر شما نیز موجود است)"}</h3>
         {availableSessions.filter(item => item.id !== session?.id).map(item => (
           <button type="button" className="button secondary" key={item.id} onClick={() => {
