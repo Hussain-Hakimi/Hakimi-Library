@@ -1,4 +1,11 @@
-from datetime import timedelta\nfrom io import StringIO\nfrom unittest.mock import patch\n\nfrom botocore.exceptions import ClientError\nfrom django.core.management import call_command\nfrom django.test import TestCase\nfrom django.utils import timezone
+from datetime import timedelta
+from io import StringIO
+from unittest.mock import patch
+
+from botocore.exceptions import ClientError
+from django.core.management import call_command
+from django.test import TestCase
+from django.utils import timezone
 from django.urls import reverse
 from apps.accounts.models import User
 from apps.catalog.models import Book
