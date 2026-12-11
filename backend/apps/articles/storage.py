@@ -1,3 +1,4 @@
+from hashlib import sha256
 from pathlib import PurePosixPath
 from uuid import uuid4
 
@@ -44,10 +45,7 @@ def article_upload_url(key: str, content_type: str) -> str:
 
 
 def head_article_object(key: str):
-    return client().head_object(
-        Bucket=settings.OBJECT_STORAGE_BUCKET,
-        Key=key,
-    )
+    return client().head_object(Bucket=settings.OBJECT_STORAGE_BUCKET, Key=key)
 
 
 def article_object_prefix(key: str) -> bool:
@@ -60,15 +58,41 @@ def article_object_signature(key: str) -> bytes:
         Key=key,
         Range="bytes=0-11",
     )
-    return response["Body"].read()
+    body = response["Body"]
+    try:
+        return body.read()
+    finally:
+        body.close()
+
+
+def article_object_sha256(key: str) -> str:
+    """Stream an article image from private storage and return its SHA-256 digest."""
+    response = client().get_object(Bucket=settings.OBJECT_STORAGE_BUCKET, Key=key)
+    body = response["Body"]
+    digest = sha256()
+    try:
+        for chunk in body.iter_chunks(chunk_size=256 * 1024):
+            if chunk:
+                digest.update(chunk)
+    finally:
+        body.close()
+    return digest.hexdigest()
+
+
+def delete_article_object(key: str) -> None:
+    """Delete one validated article object from the configured bucket."""
+    if not article_object_prefix(key):
+        raise ValueError("Refusing to delete an object outside article media prefixes.")
+    client().delete_object(Bucket=settings.OBJECT_STORAGE_BUCKET, Key=key)
 
 
 def read_article_object(key: str) -> bytes:
-    response = client().get_object(
-        Bucket=settings.OBJECT_STORAGE_BUCKET,
-        Key=key,
-    )
-    return response["Body"].read()
+    response = client().get_object(Bucket=settings.OBJECT_STORAGE_BUCKET, Key=key)
+    body = response["Body"]
+    try:
+        return body.read()
+    finally:
+        body.close()
 
 
 def image_type_matches(content_type: str, signature: bytes) -> bool:
