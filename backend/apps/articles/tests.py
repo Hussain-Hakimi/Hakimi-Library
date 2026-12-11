@@ -495,7 +495,7 @@ class ArticleUploadReconciliationTests(TestCase):
             {"Error": {"Code": "404", "Message": "Not Found"}},
             "HeadObject",
         )
-        with patch("apps.articles.storage.head_article_object", side_effect=missing):
+        with patch("apps.articles.management.commands.reconcile_article_uploads.head_article_object", side_effect=missing):
             call_command("reconcile_article_uploads", stdout=StringIO())
         self.assertTrue(ArticleMedia.objects.filter(pk=self.media.pk).exists())
 
@@ -504,7 +504,7 @@ class ArticleUploadReconciliationTests(TestCase):
             {"Error": {"Code": "404", "Message": "Not Found"}},
             "HeadObject",
         )
-        with patch("apps.articles.storage.head_article_object", side_effect=missing):
+        with patch("apps.articles.management.commands.reconcile_article_uploads.head_article_object", side_effect=missing):
             call_command("reconcile_article_uploads", "--apply", stdout=StringIO())
         self.assertFalse(ArticleMedia.objects.filter(pk=self.media.pk).exists())
         self.assertTrue(Article.objects.filter(pk=self.article.pk).exists())
@@ -512,15 +512,15 @@ class ArticleUploadReconciliationTests(TestCase):
     def test_article_upload_reconciliation_recovers_valid_image_and_hash(self):
         with (
             patch(
-                "apps.articles.storage.head_article_object",
+                "apps.articles.management.commands.reconcile_article_uploads.head_article_object",
                 return_value={"ContentLength": 8, "ContentType": "image/png"},
             ),
             patch(
-                "apps.articles.storage.article_object_signature",
+                "apps.articles.management.commands.reconcile_article_uploads.article_object_signature",
                 return_value=b"\x89PNG\r\n\x1a\n",
             ),
             patch(
-                "apps.articles.storage.article_object_sha256",
+                "apps.articles.management.commands.reconcile_article_uploads.article_object_sha256",
                 return_value="d" * 64,
             ),
         ):
