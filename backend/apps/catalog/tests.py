@@ -154,3 +154,22 @@ class SuperuserRoleCompatibilityTests(TestCase):
         public_categories = self.client.get(reverse("category-list"))
         self.assertEqual(public_categories.status_code, 200)
         self.assertEqual(public_categories.json()[0]["name_fa"], "روان‌شناسی")
+
+
+class UnicodeCatalogSlugTests(TestCase):
+    def test_persian_book_title_generates_a_valid_unicode_slug(self):
+        book = Book.objects.create(title="هفت عادت مردمان مؤثر")
+        self.assertEqual(book.slug, "هفت-عادت-مردمان-مؤثر")
+
+    def test_arabic_book_title_generates_a_valid_unicode_slug(self):
+        book = Book.objects.create(title="العادات السبع للناس الأكثر فعالية")
+        self.assertTrue(book.slug)
+        self.assertTrue(any("\u0600" <= char <= "\u06ff" for char in book.slug))
+
+    def test_persian_author_name_generates_a_valid_unicode_slug(self):
+        author = Author.objects.create(name="استفان آر کاوی")
+        self.assertEqual(author.slug, "استفان-آر-کاوی")
+
+    def test_english_book_slug_remains_ascii_compatible(self):
+        book = Book.objects.create(title="The 7 Habits of Highly Effective People")
+        self.assertEqual(book.slug, "the-7-habits-of-highly-effective-people")
