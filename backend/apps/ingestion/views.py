@@ -105,9 +105,15 @@ def _owned_session(request, pk, lock=False):
     return get_object_or_404(queryset, pk=pk, created_by=request.user)
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAdministrator])
 def create_book_upload_session(request):
+    if request.method == "GET":
+        sessions = BookUploadSession.objects.filter(
+            created_by=request.user,
+            expires_at__gt=timezone.now(),
+        ).exclude(status=BookUploadSession.Status.FINALIZED).order_by("-updated_at")[:20]
+        return Response([_session_payload(session) for session in sessions])
     filename = str(request.data.get("filename", "")).strip()
     try:
         size = int(request.data.get("size_bytes"))
