@@ -404,7 +404,7 @@ export default function UploadManagementPage() {
         <label>{en ? "Upload rights evidence (PDF/JPG/PNG/WebP · max 10 MB each)" : "بارگذاری مدرک حقوق نشر (PDF/JPG/PNG/WebP · حداکثر ۱۰ مگابایت)"}
           <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple disabled={assetUploading || rightsEvidenceAssets.length >= 5} onChange={uploadRightsEvidence} />
         </label>
-        {rightsEvidenceAssets.map(asset => <p key={asset.public_id}>{en ? "Verified evidence" : "مدرک تأییدشده"}: {asset.filename}</p>}
+        {rightsEvidenceAssets.map(asset => <p key={asset.public_id}>{en ? "Verified evidence" : "مدرک تأییدشده"}: {asset.filename}</p>)}
         <p>{en ? "Metadata suggestions must be checked by the administrator. The filename is not treated as verified book metadata." : "اطلاعات کتاب باید توسط مدیر بررسی شود؛ نام فایل به‌عنوان اطلاعات تأییدشده در نظر گرفته نمی‌شود."}</p>
         <button type="button" className="button secondary" disabled={saving} onClick={saveBookDraft}>{en ? "Save draft and continue later" : "ذخیرهٔ پیش‌نویس و ادامه در آینده"}</button>
         <button type="button" disabled={saving || !(title.trim() || titleFa.trim()) || !(authors.trim() || authorsFa.trim())} onClick={saveBookMetadata}>{saving ? (en ? "Saving…" : "در حال ذخیره…") : (en ? "Save details and review" : "ذخیره و بازبینی")}</button>
