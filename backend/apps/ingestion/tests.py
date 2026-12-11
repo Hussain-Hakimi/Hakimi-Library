@@ -558,3 +558,32 @@ class BookAssetCleanupTests(TestCase):
             call_command("process_storage_deletions", stdout=StringIO())
         delete.assert_called_once_with(key)
         self.assertFalse(PendingStorageDeletion.objects.filter(pk=item.pk).exists())
+
+
+class PdfPageCountExtractionTests(TestCase):
+    def test_pdf_verification_stores_extracted_page_count_when_available(self):
+        from .models import BookUploadSession
+        admin = User.objects.create_user(
+            username="pagecount-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        session = BookUploadSession.objects.create(
+            created_by=admin,
+            storage_key="book-staging/page-count/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            status=BookUploadSession.Status.UPLOADING,
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        self.client.force_login(admin)
+        with (
+            patch("apps.ingestion.views.head_object", return_value={"ContentType": "application/pdf", "ContentLength": 5}),
+            patch("apps.ingestion.views.pdf_signature", return_value=b"%PDF-"),
+            patch("apps.ingestion.views.sha256_object", return_value="c" * 64),
+            patch("apps.ingestion.views.pdf_page_count", return_value=42),
+        ):
+            response = self.client.post(
+                reverse("verify-book-session-upload", kwargs={"pk": session.pk})
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        session.refresh_from_db()
+        self.assertEqual(session.metadata["page_count"], 42)
