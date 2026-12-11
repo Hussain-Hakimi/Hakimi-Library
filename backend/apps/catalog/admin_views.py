@@ -18,7 +18,7 @@ def admin_dashboard(request):
     return Response({"books":Book.objects.count(),"published":Book.objects.filter(is_published=True).count(),"pending_rights":Book.objects.filter(rights_review_status=Book.ReviewStatus.PENDING).count(),"users":User.objects.count()})
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsEditorOrAdministrator])
+@permission_classes([IsAdministrator])
 def admin_books(request):
     if request.method == "GET":
         return Response(AdminBookSerializer(
