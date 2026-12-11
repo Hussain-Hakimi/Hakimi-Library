@@ -91,7 +91,7 @@ def delete_object(key: str) -> None:
 
 
 def asset_storage_key(filename: str, kind: str) -> str:
-    safe_name = PurePosixPath(filename.replace("\\\\", "/")).name
+    safe_name = PurePosixPath(filename.replace("\\", "/")).name
     namespace = "book-assets/covers" if kind == "cover" else "book-assets/rights-evidence"
     return f"{namespace}/{uuid4()}/{safe_name}"
 
