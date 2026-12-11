@@ -1,5 +1,5 @@
 "use client";
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, currentUser } from "@/lib/auth";
@@ -23,6 +23,7 @@ export default function UploadManagementPage() {
   const [message, setMessage] = useState("");
   const [role, setRole] = useState("");
   const [session, setSession] = useState<UploadSession | null>(null);
+  const [availableSessions, setAvailableSessions] = useState<UploadSession[]>([]);
   const [step, setStep] = useState(1);
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
@@ -56,58 +57,69 @@ export default function UploadManagementPage() {
   const [assetUploading, setAssetUploading] = useState(false);
   const [duplicates, setDuplicates] = useState<Duplicate[]>([]);
   const [saving, setSaving] = useState(false);
+  const applyUploadSession = useCallback((saved: UploadSession) => {
+    setSession(saved);
+    setStep(saved.status === "verified" ? 2 : 1);
+    setCoverAsset((saved.assets || []).find(asset => asset.kind === "cover" && asset.status === "verified") || null);
+    setRightsEvidenceAssets((saved.assets || []).filter(asset => asset.kind === "rights_evidence" && asset.status === "verified"));
+    const meta = saved.metadata || {};
+    const legacyTitle = String(meta.title || "");
+    const legacyTitleIsPersian = /[\u0600-\u06FF]/.test(legacyTitle);
+    setTitle(String(meta.title_en || (!legacyTitleIsPersian ? legacyTitle : "")));
+    setTitleFa(String(meta.title_fa || (legacyTitleIsPersian ? legacyTitle : "")));
+    const savedAuthors = Array.isArray(meta.authors) ? meta.authors as (string | {name?: string; name_en?: string; name_fa?: string})[] : [];
+    setAuthors(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? "" : author) : (author.name_en || "")).filter(Boolean).join(", "));
+    setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? author : "") : (author.name_fa || "")).filter(Boolean).join(", "));
+    setLanguage(String(meta.language || "fa"));
+    setCategoryIds(Array.isArray(meta.category_ids) ? (meta.category_ids as number[]) : []);
+    setDescription(String(meta.description || ""));
+    setPublicationYear(meta.publication_year ? String(meta.publication_year) : "");
+    setPublisher(String(meta.publisher || ""));
+    setCoverImageUrl(String(meta.cover_image_url || ""));
+    setOriginalTitle(String(meta.original_title || ""));
+    setOriginalLanguage(String(meta.original_language || "en"));
+    setEdition(String(meta.edition || ""));
+    setIsbn10(String(meta.isbn10 || ""));
+    setIsbn13(String(meta.isbn13 || ""));
+    setPageCount(meta.page_count ? String(meta.page_count) : "");
+    setShortDescription(String(meta.short_description || ""));
+    setKeywords(Array.isArray(meta.keywords) ? (meta.keywords as string[]).join(", ") : "");
+    setSourceOfPdf(String(meta.source_of_pdf || ""));
+    setRightsHolder(String(meta.rights_holder || ""));
+    setDistributionPermission(String(meta.distribution_permission || "unknown"));
+    setPermissionSource(String(meta.permission_source || ""));
+    setRightsEvidenceUrl(String(meta.rights_evidence_url || ""));
+    setLicenseName(String(meta.license_name || ""));
+  }, []);
+
   useEffect(() => {
     currentUser().then(user => {
       if (!["super_admin", "admin", "editor", "moderator"].includes(user.role)) throw new Error("Not authorized");
       setRole(user.role);
       const savedId = window.localStorage.getItem("bargdanesh-book-upload-session");
-      if (savedId && ["super_admin", "admin"].includes(user.role)) {
-        api<UploadSession>(`/admin/book-upload-sessions/${savedId}/`).then(saved => {
-          setSession(saved);
-          setStep(saved.status === "verified" ? 2 : 1);
-          setCoverAsset((saved.assets || []).find(asset => asset.kind === "cover" && asset.status === "verified") || null);
-          setRightsEvidenceAssets((saved.assets || []).filter(asset => asset.kind === "rights_evidence" && asset.status === "verified"));
-          const meta = saved.metadata || {};
-          const legacyTitle = String(meta.title || "");
-          const legacyTitleIsPersian = /[\u0600-\u06FF]/.test(legacyTitle);
-          setTitle(String(meta.title_en || (!legacyTitleIsPersian ? legacyTitle : "")));
-          setTitleFa(String(meta.title_fa || (legacyTitleIsPersian ? legacyTitle : "")));
-          const savedAuthors = Array.isArray(meta.authors) ? meta.authors as (string | {name?: string; name_en?: string; name_fa?: string})[] : [];
-          setAuthors(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? "" : author) : (author.name_en || "")).filter(Boolean).join(", "));
-          setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? author : "") : (author.name_fa || "")).filter(Boolean).join(", "));
-          setLanguage(String(meta.language || "fa"));
-          setCategoryIds(Array.isArray(meta.category_ids) ? (meta.category_ids as number[]) : []);
-          setDescription(String(meta.description || ""));
-          setPublicationYear(meta.publication_year ? String(meta.publication_year) : "");
-          setPublisher(String(meta.publisher || ""));
-          setCoverImageUrl(String(meta.cover_image_url || ""));
-          setOriginalTitle(String(meta.original_title || ""));
-          setOriginalLanguage(String(meta.original_language || "en"));
-          setEdition(String(meta.edition || ""));
-          setIsbn10(String(meta.isbn10 || ""));
-          setIsbn13(String(meta.isbn13 || ""));
-          setPageCount(meta.page_count ? String(meta.page_count) : "");
-          setShortDescription(String(meta.short_description || ""));
-          setKeywords(Array.isArray(meta.keywords) ? (meta.keywords as string[]).join(", ") : "");
-          setSourceOfPdf(String(meta.source_of_pdf || ""));
-          setRightsHolder(String(meta.rights_holder || ""));
-          setDistributionPermission(String(meta.distribution_permission || "unknown"));
-          setPermissionSource(String(meta.permission_source || ""));
-          setRightsEvidenceUrl(String(meta.rights_evidence_url || ""));
-          setLicenseName(String(meta.license_name || ""));
-        }).catch(() => window.localStorage.removeItem("bargdanesh-book-upload-session"));
-      }
+      const sessionsRequest = ["super_admin", "admin"].includes(user.role)
+        ? api<UploadSession[]>("/admin/book-upload-sessions/").then(sessions => {
+            setAvailableSessions(sessions);
+            const selected = sessions.find(item => String(item.id) === savedId) || sessions[0];
+            if (selected) {
+              applyUploadSession(selected);
+              window.localStorage.setItem("bargdanesh-book-upload-session", String(selected.id));
+            } else {
+              window.localStorage.removeItem("bargdanesh-book-upload-session");
+            }
+            return sessions;
+          })
+        : Promise.resolve([] as UploadSession[]);
       const rightsRequest = user.role === "super_admin" ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
       const publishRequest = user.role === "super_admin" ? api<AdminBook[]>("/admin/books/") : Promise.resolve([] as AdminBook[]);
       const categoryRequest = api<Category[]>("/categories/");
-      return Promise.all([rightsRequest, categoryRequest, publishRequest]);
+      return Promise.all([rightsRequest, categoryRequest, publishRequest, sessionsRequest]);
     }).then(([rightsResult, categoryResult, publishResult]) => {
       setRights(rightsResult);
       setCategories(categoryResult);
       setPublishQueue(publishResult);
     }).catch(() => router.replace("/account"));
-  }, [router]);
-
+  }, [router, applyUploadSession]);
 
   function buildMetadataPayload() {
     const authorNamesEn = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
