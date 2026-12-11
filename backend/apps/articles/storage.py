@@ -3,6 +3,7 @@ from pathlib import PurePosixPath
 from uuid import uuid4
 
 import boto3
+from botocore.exceptions import ClientError
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
@@ -119,4 +120,9 @@ def delete_media_object(key: str) -> None:
     """Delete one allow-listed article or book media object."""
     if not media_object_prefix(key):
         raise ValueError("Refusing to delete an object outside approved media prefixes.")
-    client().delete_object(Bucket=settings.OBJECT_STORAGE_BUCKET, Key=key)
+    try:
+        client().delete_object(Bucket=settings.OBJECT_STORAGE_BUCKET, Key=key)
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code not in {"404", "NoSuchKey", "NotFound"}:
+            raise
