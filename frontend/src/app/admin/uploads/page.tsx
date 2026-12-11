@@ -10,7 +10,7 @@ type Import = { id: number; summary: Record<string, number>; items: ImportItem[]
 type UploadSession = { id: number; filename: string; size_bytes: number; status: string; metadata: Record<string, unknown>; failure_reason: string; expires_at: string; book_id: number | null; sha256: string };
 type Category = { id: number; name: string; name_en: string; name_fa: string };
 type Duplicate = { id: number; title: string };
-type RightsBook = { id: number; title: string; authors: string[]; rights_status: string; rights_evidence_url: string; has_verified_file: boolean };
+type RightsBook = { id: number; title: string; title_en: string; title_fa: string; authors: { name: string; name_en: string; name_fa: string }[]; rights_status: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; rights_review_notes: string; has_verified_file: boolean };
 
 export default function UploadManagementPage() {
   const en = useLocale() === "en";
@@ -32,6 +32,21 @@ export default function UploadManagementPage() {
   const [publicationYear, setPublicationYear] = useState("");
   const [publisher, setPublisher] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [titleFa, setTitleFa] = useState("");
+  const [authorsFa, setAuthorsFa] = useState("");
+  const [originalTitle, setOriginalTitle] = useState("");
+  const [originalLanguage, setOriginalLanguage] = useState("en");
+  const [edition, setEdition] = useState("");
+  const [isbn10, setIsbn10] = useState("");
+  const [isbn13, setIsbn13] = useState("");
+  const [pageCount, setPageCount] = useState("");
+  const [shortDescription, setShortDescription] = useState("");
+  const [keywords, setKeywords] = useState("");
+  const [sourceOfPdf, setSourceOfPdf] = useState("");
+  const [rightsHolder, setRightsHolder] = useState("");
+  const [distributionPermission, setDistributionPermission] = useState("unknown");
+  const [permissionSource, setPermissionSource] = useState("");
+  const [rightsEvidenceUrl, setRightsEvidenceUrl] = useState("");
   const [duplicates, setDuplicates] = useState<Duplicate[]>([]);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -44,23 +59,56 @@ export default function UploadManagementPage() {
           setSession(saved);
           setStep(saved.status === "verified" ? 2 : 1);
           const meta = saved.metadata || {};
-          setTitle(String(meta.title || ""));
-          setAuthors(Array.isArray(meta.authors) ? (meta.authors as string[]).join(", ") : "");
+          setTitle(String(meta.title_en || meta.title || ""));
+          setTitleFa(String(meta.title_fa || ""));
+          const savedAuthors = Array.isArray(meta.authors) ? meta.authors as (string | {name?: string; name_en?: string; name_fa?: string})[] : [];
+          setAuthors(savedAuthors.map(author => typeof author === "string" ? author : (author.name_en || author.name || "")).filter(Boolean).join(", "));
+          setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? "" : (author.name_fa || "")).filter(Boolean).join(", "));
           setLanguage(String(meta.language || "fa"));
           setCategoryIds(Array.isArray(meta.category_ids) ? (meta.category_ids as number[]) : []);
           setDescription(String(meta.description || ""));
           setPublicationYear(meta.publication_year ? String(meta.publication_year) : "");
           setPublisher(String(meta.publisher || ""));
           setCoverImageUrl(String(meta.cover_image_url || ""));
+          setOriginalTitle(String(meta.original_title || ""));
+          setOriginalLanguage(String(meta.original_language || "en"));
+          setEdition(String(meta.edition || ""));
+          setIsbn10(String(meta.isbn10 || ""));
+          setIsbn13(String(meta.isbn13 || ""));
+          setPageCount(meta.page_count ? String(meta.page_count) : "");
+          setShortDescription(String(meta.short_description || ""));
+          setKeywords(Array.isArray(meta.keywords) ? (meta.keywords as string[]).join(", ") : "");
+          setSourceOfPdf(String(meta.source_of_pdf || ""));
+          setRightsHolder(String(meta.rights_holder || ""));
+          setDistributionPermission(String(meta.distribution_permission || "unknown"));
+          setPermissionSource(String(meta.permission_source || ""));
+          setRightsEvidenceUrl(String(meta.rights_evidence_url || ""));
         }).catch(() => window.localStorage.removeItem("bargdanesh-book-upload-session"));
       }
-      const rightsRequest = ["super_admin", "admin", "moderator"].includes(user.role) ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
+      const rightsRequest = user.role === "super_admin" ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
       const categoryRequest = api<Category[]>("/categories/");
       return Promise.all([rightsRequest, categoryRequest]);
     }).then(([rightsResult, categoryResult]) => { setRights(rightsResult); setCategories(categoryResult); }).catch(() => router.replace("/account"));
   }, [router]);
 
 
+  function buildMetadataPayload() {
+    const authorNamesEn = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
+    const authorNamesFa = authorsFa.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
+    const canonicalAuthors = authorNamesEn.length ? authorNamesEn : authorNamesFa;
+    return {
+      title: title.trim() || titleFa.trim(), title_en: title.trim(), title_fa: titleFa.trim(),
+      authors: canonicalAuthors, authors_en: authorNamesEn, authors_fa: authorNamesFa,
+      language, original_title: originalTitle, original_language: originalLanguage,
+      category_ids: categoryIds, description, short_description: shortDescription,
+      publication_year: publicationYear || null, publisher, edition, isbn10, isbn13,
+      page_count: pageCount || null,
+      keywords: keywords.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean),
+      cover_image_url: coverImageUrl, source_of_pdf: sourceOfPdf, rights_holder: rightsHolder,
+      distribution_permission: distributionPermission, permission_source: permissionSource,
+      rights_evidence_url: rightsEvidenceUrl,
+    };
+  }
   async function uploadFirstPdf(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -109,12 +157,11 @@ export default function UploadManagementPage() {
 
   async function saveBookDraft() {
     if (!session) return;
-    const authorNames = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
     setSaving(true);
     try {
       const result = await api<{ session: UploadSession }>(`/admin/book-upload-sessions/${session.id}/metadata/`, {
         method: "PATCH",
-        body: JSON.stringify({ title, authors: authorNames, language, category_ids: categoryIds, description, publication_year: publicationYear || null, publisher, cover_image_url: coverImageUrl }),
+        body: JSON.stringify(buildMetadataPayload()),
       });
       setSession(result.session);
       setMessage(en ? "Draft details saved. You can safely return and continue later." : "پیش‌نویس اطلاعات ذخیره شد؛ می‌توانید بعداً ادامه دهید.");
@@ -125,16 +172,11 @@ export default function UploadManagementPage() {
 
   async function saveBookMetadata() {
     if (!session) return;
-    const authorNames = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
     setSaving(true);
     try {
       const result = await api<{ session: UploadSession; possible_duplicates: Duplicate[] }>(`/admin/book-upload-sessions/${session.id}/metadata/`, {
         method: "PATCH",
-        body: JSON.stringify({
-          title, authors: authorNames, language, category_ids: categoryIds,
-          description, publication_year: publicationYear || null, publisher,
-          cover_image_url: coverImageUrl,
-        }),
+        body: JSON.stringify(buildMetadataPayload()),
       });
       setSession(result.session); setDuplicates(result.possible_duplicates); setStep(3);
     } catch (error) {
@@ -147,16 +189,17 @@ export default function UploadManagementPage() {
     setSaving(true);
     try {
       // Persist the final form state before the atomic backend finalization.
-      const authorNames = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
       await api(`/admin/book-upload-sessions/${session.id}/metadata/`, {
         method: "PATCH",
-        body: JSON.stringify({ title, authors: authorNames, language, category_ids: categoryIds, description, publication_year: publicationYear || null, publisher, cover_image_url: coverImageUrl }),
+        body: JSON.stringify(buildMetadataPayload()),
       });
       const result = await api<{ book_id: number }> (`/admin/book-upload-sessions/${session.id}/finalize/`, { method: "POST" });
       window.localStorage.removeItem("bargdanesh-book-upload-session");
       setSession(null); setStep(1); setTitle(""); setAuthors(""); setDescription(""); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
-      const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
-      setRights(updatedRights);
+      if (role === "super_admin") {
+        const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
+        setRights(updatedRights);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (en ? "Could not finish the book." : "ثبت نهایی کتاب انجام نشد."));
     } finally { setSaving(false); }
