@@ -23,7 +23,7 @@ export default async function BookDetailPage({ params }: Readonly<{ params: Prom
         <p className="detail-author">{displayAuthors.join(en ? ", " : "، ")}</p>
         <p className="detail-description">{book.short_description || book.description || (en ? "A description for this book will be added soon." : "توضیحات این کتاب به‌زودی افزوده می‌شود.")}</p>
         <dl>
-          <div><dt>{en ? "Language" : "زبان"}</dt><dd>{book.language === "fa" ? (en ? "Persian / Dari" : "دری / فارسی") : book.language === "en" ? "English" : (en ? "Other" : "سایر")}</dd></div>
+          <div><dt>{en ? "Language" : "زبان"}</dt><dd>{book.language === "fa" ? (en ? "Persian / Dari" : "دری / فارسی") : book.language === "en" ? "English" : book.language === "ar" ? (en ? "Arabic" : "عربی") : book.language === "multi" ? (en ? "Multilingual" : "چندزبانه") : (en ? "Other" : "سایر")}</dd></div>
           {book.publication_year && <div><dt>{en ? "Publication year" : "سال انتشار"}</dt><dd>{book.publication_year}</dd></div>}
           {book.publisher && <div><dt>{en ? "Publisher" : "ناشر"}</dt><dd>{book.publisher}</dd></div>}
           {book.edition && <div><dt>{en ? "Edition" : "ویرایش"}</dt><dd>{book.edition}</dd></div>}
