@@ -27,6 +27,7 @@ class Migration(migrations.Migration):
         migrations.AddField("book", "source_of_pdf", models.CharField(blank=True, max_length=500)),
         migrations.AddField("book", "rights_holder", models.CharField(blank=True, max_length=500)),
         migrations.AddField("book", "permission_source", models.CharField(blank=True, max_length=500)),
+        migrations.AddField("book", "license_name", models.CharField(blank=True, max_length=255)),
         migrations.AddField("book", "distribution_permission", models.CharField(choices=[("unknown", "Unknown"), ("pending", "Pending"), ("granted", "Granted"), ("not_granted", "Not granted"), ("not_required", "Not required")], db_index=True, default="unknown", max_length=20)),
         migrations.AddField("book", "rights_review_notes", models.TextField(blank=True)),
         migrations.AddField("book", "uploaded_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="uploaded_books", to=settings.AUTH_USER_MODEL)),
