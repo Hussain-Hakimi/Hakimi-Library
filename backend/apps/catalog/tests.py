@@ -173,3 +173,43 @@ class UnicodeCatalogSlugTests(TestCase):
     def test_english_book_slug_remains_ascii_compatible(self):
         book = Book.objects.create(title="The 7 Habits of Highly Effective People")
         self.assertEqual(book.slug, "the-7-habits-of-highly-effective-people")
+
+
+class BilingualCatalogApiTests(TestCase):
+    def test_persian_title_is_searchable_and_unicode_slug_route_resolves(self):
+        from apps.ingestion.models import BookFile
+
+        author = Author.objects.create(
+            name="استفان آر. کاوی",
+            name_en="Stephen R. Covey",
+            name_fa="استفان آر. کاوی",
+        )
+        book = Book.objects.create(
+            title="هفت عادت مردمان مؤثر",
+            title_fa="هفت عادت مردمان مؤثر",
+            title_en="The 7 Habits of Highly Effective People",
+            slug="هفت-عادت-مردمان-مؤثر",
+            rights_status=Book.RightsStatus.OPEN_ACCESS,
+            rights_review_status=Book.ReviewStatus.APPROVED,
+        )
+        book.authors.add(author)
+        BookFile.objects.create(
+            book=book,
+            storage_key="books/bilingual/persian-title.pdf",
+            original_filename="persian-title.pdf",
+            size_bytes=5,
+            status=BookFile.UploadStatus.VERIFIED,
+        )
+        book.is_published = True
+        book.is_readable = True
+        book.save()
+
+        search = self.client.get(reverse("book-list"), {"search": "هفت عادت"})
+        self.assertEqual(search.status_code, 200)
+        self.assertEqual(search.json()["count"], 1)
+        self.assertEqual(search.json()["results"][0]["title_fa"], "هفت عادت مردمان مؤثر")
+
+        detail = self.client.get(reverse("book-detail", kwargs={"slug": book.slug}))
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["title_en"], "The 7 Habits of Highly Effective People")
+        self.assertEqual(detail.json()["authors"][0]["name_en"], "Stephen R. Covey")
