@@ -139,6 +139,13 @@ class Book(TimeStampedModel):
             self.DistributionPermission.NOT_REQUIRED,
         }:
             raise ValidationError("Distribution permission must be granted or explicitly not required before publication.")
+        if (
+            self.is_published
+            and not was_already_published
+            and self.rights_status == self.RightsStatus.PERMISSION_GRANTED
+            and self.distribution_permission != self.DistributionPermission.GRANTED
+        ):
+            raise ValidationError("Explicit rights-holder permission must be recorded as granted.")
         if self.is_published:
             from apps.ingestion.models import BookFile
             if not hasattr(self, "file") or self.file.status != BookFile.UploadStatus.VERIFIED:
