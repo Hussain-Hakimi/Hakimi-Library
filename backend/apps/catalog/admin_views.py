@@ -1,6 +1,7 @@
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
+from django.utils import timezone
 from rest_framework.decorators import api_view,permission_classes
 from rest_framework.response import Response
 from apps.accounts.models import User
@@ -16,13 +17,39 @@ def audit(request,action,target,detail=None): AuditLog.objects.create(actor=requ
 def admin_dashboard(request):
     return Response({"books":Book.objects.count(),"published":Book.objects.filter(is_published=True).count(),"pending_rights":Book.objects.filter(rights_review_status=Book.ReviewStatus.PENDING).count(),"users":User.objects.count()})
 
-@api_view(["GET","PATCH"])
+@api_view(["GET", "PATCH"])
 @permission_classes([IsEditorOrAdministrator])
 def admin_books(request):
-    if request.method=="GET": return Response(BookListSerializer(Book.objects.all().prefetch_related("authors","categories")[:100],many=True).data)
-    book=get_object_or_404(Book,pk=request.data.get("id")); allowed={"is_published","is_readable","is_downloadable","rights_review_status"}; changes={key:value for key,value in request.data.items() if key in allowed}
-    for key,value in changes.items(): setattr(book,key,value)
-    book.save(); audit(request,"update_book",book,changes); return Response(BookListSerializer(book).data)
+    if request.method == "GET":
+        return Response(BookListSerializer(
+            Book.objects.all().prefetch_related("authors", "categories")[:100],
+            many=True,
+        ).data)
+
+    book = get_object_or_404(Book, pk=request.data.get("id"))
+    allowed = {"is_published", "is_readable", "is_downloadable"}
+    changes = {key: value for key, value in request.data.items() if key in allowed}
+    is_super_admin = request.user.is_superuser or request.user.role == User.Role.SUPER_ADMIN
+    if changes and not is_super_admin:
+        return Response({"detail": "Only a Super Administrator may publish or change reader access."}, status=403)
+
+    if changes.get("is_published") is True:
+        if book.distribution_permission not in {
+            Book.DistributionPermission.GRANTED,
+            Book.DistributionPermission.NOT_REQUIRED,
+        }:
+            return Response({"detail": "Distribution permission must be approved before publication."}, status=400)
+        book.published_by = request.user
+        book.published_at = timezone.now()
+    elif changes.get("is_published") is False:
+        book.published_by = None
+        book.published_at = None
+
+    for key, value in changes.items():
+        setattr(book, key, value)
+    book.save()
+    audit(request, "update_book_publication", book, changes)
+    return Response(BookListSerializer(book).data)
 
 @api_view(["GET", "POST", "PATCH", "DELETE"])
 @permission_classes([IsAdministrator])
