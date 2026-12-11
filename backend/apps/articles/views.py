@@ -459,11 +459,10 @@ def admin_article_media_verify(request, public_id):
     try:
         metadata = head_article_object(media.storage_key)
         signature = article_object_signature(media.storage_key)
-        checksum = article_object_sha256(media.storage_key)
     except (ClientError, BotoCoreError):
         return Response({"detail": "Uploaded image could not be read from storage."}, status=400)
-    except ImproperlyConfigured as exc:
-        return Response({"detail": str(exc)}, status=503)
+    except ImproperlyConfigured:
+        return Response({"detail": "Private object storage is not configured."}, status=503)
 
     stored_size = metadata.get("ContentLength", 0)
     if (
@@ -477,6 +476,11 @@ def admin_article_media_verify(request, public_id):
             {"detail": "Storage image failed type, signature, or size validation."},
             status=400,
         )
+
+    try:
+        checksum = article_object_sha256(media.storage_key)
+    except (ClientError, BotoCoreError):
+        return Response({"detail": "Image checksum could not be calculated from storage."}, status=400)
     media.sha256 = checksum
     media.verified = True
     media.save(update_fields=["sha256", "verified"])
