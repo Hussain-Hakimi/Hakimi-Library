@@ -129,7 +129,10 @@ export default function UploadManagementPage() {
           method: "POST", body: JSON.stringify({ filename: file.name, size_bytes: file.size }),
         });
         setSession(activeSession);
-        if (!title.trim()) setTitle(file.name.replace(/\\.pdf$/i, "").replace(/[_-]+/g, " ").trim());
+        if (!title.trim() && !titleFa.trim()) {
+          const suggested = file.name.replace(/\\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
+          if (en) setTitle(suggested); else setTitleFa(suggested);
+        }
         window.localStorage.setItem("bargdanesh-book-upload-session", String(activeSession.id));
       } else if (activeSession.filename !== file.name || activeSession.size_bytes !== file.size) {
         throw new Error(en ? "Choose the same PDF used to create this upload session, or finish/cancel that session first." : "همان فایل PDF آغازکنندهٔ این نشست را انتخاب کنید.");
@@ -239,7 +242,15 @@ export default function UploadManagementPage() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     try {
-      await api("/admin/rights-review/", { method: "PATCH", body: JSON.stringify({ book_id: book.id, rights_review_status: form.get("rights_review_status"), rights_status: form.get("rights_status"), rights_evidence_url: form.get("rights_evidence_url") }) });
+      await api("/admin/rights-review/", { method: "PATCH", body: JSON.stringify({
+        book_id: book.id,
+        rights_review_status: form.get("rights_review_status"),
+        rights_status: form.get("rights_status"),
+        distribution_permission: form.get("distribution_permission"),
+        permission_source: form.get("permission_source"),
+        rights_evidence_url: form.get("rights_evidence_url"),
+        rights_review_notes: form.get("rights_review_notes"),
+      }) });
       setRights(current => current.filter(item => item.id !== book.id));
       setMessage(en ? "Rights decision saved." : "تصمیم حقوقی ثبت شد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Could not save the decision." : "تصمیم ثبت نشد.")); }
