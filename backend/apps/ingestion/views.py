@@ -490,6 +490,9 @@ def update_unpublished_book_metadata(request, pk):
     book = get_object_or_404(Book, pk=pk)
     if book.is_published:
         return Response({"detail": "Published books cannot be edited through the draft workflow."}, status=409)
+    is_super_admin = request.user.is_superuser or request.user.role == User.Role.SUPER_ADMIN
+    if book.rights_review_status == Book.ReviewStatus.APPROVED and not is_super_admin:
+        return Response({"detail": "Only a Super Administrator may edit an already approved book."}, status=403)
 
     title_en = str(request.data.get("title_en", book.title_en)).strip()
     title_fa = str(request.data.get("title_fa", book.title_fa)).strip()
@@ -544,7 +547,7 @@ def update_unpublished_book_metadata(request, pk):
     cover_url = text_value("cover_image_url", 1000)
     evidence_url = text_value("rights_evidence_url", 1000)
     for value, label in ((cover_url, "cover image"), (evidence_url, "rights evidence")):
-        if value:
+        if value and not (label == "cover image" and value == book.cover_image_url and value.startswith("/api/books/media/")):
             try:
                 URLValidator()(value)
             except ValidationError:
@@ -590,7 +593,11 @@ def update_unpublished_book_metadata(request, pk):
             candidate = f"{base_slug[:510]}-{suffix}"
             suffix += 1
         book.slug = candidate
-        if book.rights_review_status in {Book.ReviewStatus.NEEDS_INFORMATION, Book.ReviewStatus.REJECTED}:
+        if book.rights_review_status in {
+            Book.ReviewStatus.APPROVED,
+            Book.ReviewStatus.NEEDS_INFORMATION,
+            Book.ReviewStatus.REJECTED,
+        }:
             book.rights_review_status = Book.ReviewStatus.PENDING
             book.rights_status = Book.RightsStatus.UNKNOWN
             book.reviewed_by = None
