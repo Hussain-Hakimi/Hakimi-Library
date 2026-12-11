@@ -98,7 +98,7 @@ class Book(TimeStampedModel):
     authors = models.ManyToManyField(Author, related_name="books")
     categories = models.ManyToManyField(Category, related_name="books", blank=True)
     language = models.CharField(max_length=12, choices=Language.choices, default=Language.DARI, db_index=True)
-    cover_image_url = models.URLField(blank=True)
+    cover_image_url = models.CharField(max_length=1000, blank=True)
     cover_image_key = models.CharField(max_length=700, blank=True)
     publication_year = models.PositiveSmallIntegerField(null=True, blank=True)
     publisher = models.CharField(max_length=255, blank=True)
