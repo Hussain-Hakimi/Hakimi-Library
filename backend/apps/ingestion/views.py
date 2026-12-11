@@ -414,6 +414,9 @@ def verify_book_asset_upload(request, pk, public_id):
         "public_id": str(asset.public_id),
         "kind": asset.kind,
         "filename": asset.original_filename,
+        "status": asset.status,
+        "content_type": asset.content_type,
+        "size_bytes": asset.size_bytes,
         "sha256": checksum,
         "url": f"/api/books/media/{asset.public_id}/" if asset.kind == BookAsset.Kind.COVER else "",
     })
