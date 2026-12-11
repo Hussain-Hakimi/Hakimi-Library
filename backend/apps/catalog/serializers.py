@@ -36,3 +36,21 @@ class BookDetailSerializer(BookListSerializer):
             "license_name", "original_title", "original_language", "edition",
             "isbn10", "isbn13", "page_count", "keywords",
         )
+
+
+class AdminBookSerializer(serializers.ModelSerializer):
+    authors = AuthorSerializer(many=True)
+    has_verified_file = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Book
+        fields = (
+            "id", "title", "title_en", "title_fa", "slug", "authors",
+            "is_published", "is_readable", "is_downloadable",
+            "rights_review_status", "rights_status", "distribution_permission",
+            "publication_year", "has_verified_file",
+        )
+
+    def get_has_verified_file(self, book):
+        from apps.ingestion.models import BookFile
+        return hasattr(book, "file") and book.file.status == BookFile.UploadStatus.VERIFIED
