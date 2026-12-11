@@ -12,7 +12,7 @@ type UploadSession = { id: number; filename: string; size_bytes: number; status:
 type Category = { id: number; name: string; name_en: string; name_fa: string };
 type Duplicate = { id: number; title: string };
 type RightsBook = { id: number; title: string; title_en: string; title_fa: string; authors: { name: string; name_en: string; name_fa: string }[]; rights_status: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; rights_review_notes: string; license_name: string; evidence_files: { public_id: string; filename: string; content_type: string; size_bytes: number; sha256: string; download_url: string }[]; has_verified_file: boolean };
-type AdminBook = { id: number; title: string; title_en: string; title_fa: string; is_published: boolean; is_readable: boolean; is_downloadable: boolean; rights_review_status: string; rights_status: string; distribution_permission: string; has_verified_file: boolean };
+type AdminBook = { id: number; title: string; title_en: string; title_fa: string; slug: string; authors: { name: string; name_en?: string; name_fa?: string }[]; categories: Category[]; language: string; original_title: string; original_language: string; description: string; short_description: string; publisher: string; edition: string; isbn10: string; isbn13: string; page_count: number | null; keywords: string[]; cover_image_url: string; source_of_pdf: string; rights_holder: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; license_name: string; rights_review_notes: string; is_published: boolean; is_readable: boolean; is_downloadable: boolean; rights_review_status: string; rights_status: string; has_verified_file: boolean };
 
 export default function UploadManagementPage() {
   const en = useLocale() === "en";
@@ -20,6 +20,7 @@ export default function UploadManagementPage() {
   const [batch, setBatch] = useState<Import | null>(null);
   const [rights, setRights] = useState<RightsBook[]>([]);
   const [publishQueue, setPublishQueue] = useState<AdminBook[]>([]);
+  const [editingBookId, setEditingBookId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [role, setRole] = useState("");
   const [session, setSession] = useState<UploadSession | null>(null);
@@ -111,7 +112,7 @@ export default function UploadManagementPage() {
           })
         : Promise.resolve([] as UploadSession[]);
       const rightsRequest = user.role === "super_admin" ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
-      const publishRequest = user.role === "super_admin" ? api<AdminBook[]>("/admin/books/") : Promise.resolve([] as AdminBook[]);
+      const publishRequest = ["super_admin", "admin"].includes(user.role) ? api<AdminBook[]>("/admin/books/") : Promise.resolve([] as AdminBook[]);
       const categoryRequest = api<Category[]>("/categories/");
       return Promise.all([rightsRequest, categoryRequest, publishRequest, sessionsRequest]);
     }).then(([rightsResult, categoryResult, publishResult]) => {
@@ -335,6 +336,47 @@ export default function UploadManagementPage() {
     }
   }
 
+  async function saveReturnedBook(event: FormEvent<HTMLFormElement>, book: AdminBook) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const split = (value: FormDataEntryValue | null) => String(value || "").split(/[,،\\n]/).map(item => item.trim()).filter(Boolean);
+    const payload = {
+      title_en: String(form.get("title_en") || ""),
+      title_fa: String(form.get("title_fa") || ""),
+      authors_en: split(form.get("authors_en")),
+      authors_fa: split(form.get("authors_fa")),
+      language: String(form.get("language") || book.language),
+      original_title: String(form.get("original_title") || ""),
+      original_language: String(form.get("original_language") || ""),
+      publication_year: String(form.get("publication_year") || "") || null,
+      publisher: String(form.get("publisher") || ""),
+      edition: String(form.get("edition") || ""),
+      isbn10: String(form.get("isbn10") || ""),
+      isbn13: String(form.get("isbn13") || ""),
+      page_count: String(form.get("page_count") || "") || null,
+      short_description: String(form.get("short_description") || ""),
+      description: String(form.get("description") || ""),
+      keywords: split(form.get("keywords")),
+      category_ids: form.getAll("category_ids").map(Number),
+      cover_image_url: String(form.get("cover_image_url") || ""),
+      source_of_pdf: String(form.get("source_of_pdf") || ""),
+      rights_holder: String(form.get("rights_holder") || ""),
+      distribution_permission: String(form.get("distribution_permission") || "unknown"),
+      permission_source: String(form.get("permission_source") || ""),
+      rights_evidence_url: String(form.get("rights_evidence_url") || ""),
+      license_name: String(form.get("license_name") || ""),
+    };
+    try {
+      await api("/admin/books/" + book.id + "/metadata/", { method: "PATCH", body: JSON.stringify(payload) });
+      const refreshed = await api<AdminBook[]>("/admin/books/");
+      setPublishQueue(refreshed);
+      setEditingBookId(null);
+      setMessage(en ? "Book details updated and resubmitted for rights review." : "اطلاعات کتاب به‌روزرسانی و برای بررسی حقوق دوباره ارسال شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? "Could not update book details." : "به‌روزرسانی اطلاعات کتاب انجام نشد."));
+    }
+  }
+
   return <section className="admin-page container">
     <p className="eyebrow">{en ? "Bulk import and rights" : "ورود گروهی و حقوق"}</p>
     <h1>{en ? "Secure book uploads" : "بارگذاری امن کتاب‌ها"}</h1>
@@ -442,6 +484,49 @@ export default function UploadManagementPage() {
         <select name="rights_review_status" defaultValue="needs_information"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option><option value="needs_information">{en ? "Needs information" : "نیازمند اطلاعات بیشتر"}</option></select>
         <button>{en ? "Save decision" : "ثبت تصمیم"}</button>
       </form>) : <p>{en ? "No books are waiting for rights review." : "موردی برای بررسی حقوق وجود ندارد."}</p>}
+    </section>}
+    {["super_admin", "admin"].includes(role) && <section className="upload-panel">
+      <h2>{en ? "Books returned for more information" : "کتاب‌های برگشت‌خورده برای تکمیل اطلاعات"}</h2>
+      {publishQueue.filter(book => !book.is_published && ["needs_information", "rejected"].includes(book.rights_review_status)).length
+        ? publishQueue.filter(book => !book.is_published && ["needs_information", "rejected"].includes(book.rights_review_status)).map(book => (
+          <div className="rights-card" key={book.id}>
+            <strong>{en ? (book.title_en || book.title) : (book.title_fa || book.title)}</strong>
+            <p>{book.rights_review_notes || (en ? "The reviewer requested changes." : "بازبین درخواست تکمیل اطلاعات کرده است.")}</p>
+            <button type="button" className="button secondary" onClick={() => setEditingBookId(editingBookId === book.id ? null : book.id)}>
+              {editingBookId === book.id ? (en ? "Close editor" : "بستن ویرایشگر") : (en ? "Edit and resubmit" : "ویرایش و ارسال دوباره")}
+            </button>
+            {editingBookId === book.id && <form className="book-edit-form" onSubmit={event => saveReturnedBook(event, book)}>
+              <label>{en ? "English title" : "عنوان انگلیسی"}<input name="title_en" defaultValue={book.title_en} /></label>
+              <label>{en ? "Persian title" : "عنوان فارسی"}<input name="title_fa" defaultValue={book.title_fa} dir="rtl" /></label>
+              <label>{en ? "Authors in English (comma-separated)" : "نویسندگان انگلیسی"}<input name="authors_en" defaultValue={book.authors.map(author => author.name_en || author.name).join(", ")} /></label>
+              <label>{en ? "Authors in Persian (comma-separated)" : "نویسندگان فارسی"}<input name="authors_fa" defaultValue={book.authors.map(author => author.name_fa || "").filter(Boolean).join(", ")} dir="rtl" /></label>
+              <label>{en ? "Book language" : "زبان کتاب"}<select name="language" defaultValue={book.language}><option value="fa">Persian / Dari</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">Multilingual</option><option value="other">Other</option></select></label>
+              <label>{en ? "Original title" : "عنوان اصلی"}<input name="original_title" defaultValue={book.original_title} /></label>
+              <label>{en ? "Original language" : "زبان اصلی"}<input name="original_language" defaultValue={book.original_language} /></label>
+              <label>{en ? "Publication year" : "سال انتشار"}<input name="publication_year" type="number" defaultValue={book.publication_year || ""} /></label>
+              <label>{en ? "Publisher" : "ناشر"}<input name="publisher" defaultValue={book.publisher} /></label>
+              <label>{en ? "Edition" : "ویرایش"}<input name="edition" defaultValue={book.edition} /></label>
+              <label>ISBN-10<input name="isbn10" defaultValue={book.isbn10} /></label>
+              <label>ISBN-13<input name="isbn13" defaultValue={book.isbn13} /></label>
+              <label>{en ? "Page count" : "تعداد صفحات"}<input name="page_count" type="number" defaultValue={book.page_count || ""} /></label>
+              <label>{en ? "Short description" : "توضیح کوتاه"}<textarea name="short_description" defaultValue={book.short_description} /></label>
+              <label>{en ? "Full description" : "توضیحات کامل"}<textarea name="description" defaultValue={book.description} /></label>
+              <label>{en ? "Keywords (comma-separated)" : "کلیدواژه‌ها"}<input name="keywords" defaultValue={(book.keywords || []).join(", ")} /></label>
+              <fieldset><legend>{en ? "Categories" : "دسته‌بندی‌ها"}</legend>
+                {categories.map(category => <label key={category.id}><input type="checkbox" name="category_ids" value={category.id} defaultChecked={book.categories.some(item => item.id === category.id)} /> {categoryLabel(category, en ? "en" : "fa")}</label>)}
+              </fieldset>
+              <label>{en ? "Cover image URL (optional)" : "نشانی جلد"}<input name="cover_image_url" defaultValue={book.cover_image_url} /></label>
+              <label>{en ? "PDF source" : "منبع PDF"}<input name="source_of_pdf" defaultValue={book.source_of_pdf} /></label>
+              <label>{en ? "Rights holder" : "صاحب حق نشر"}<input name="rights_holder" defaultValue={book.rights_holder} /></label>
+              <label>{en ? "Distribution permission" : "اجازه توزیع"}<select name="distribution_permission" defaultValue={book.distribution_permission}><option value="unknown">Unknown</option><option value="pending">Pending</option><option value="granted">Granted</option><option value="not_granted">Not granted</option><option value="not_required">Not required</option></select></label>
+              <label>{en ? "Permission source" : "منبع اجازه"}<input name="permission_source" defaultValue={book.permission_source} /></label>
+              <label>{en ? "Rights evidence URL" : "نشانی مدرک حقوق"}<input name="rights_evidence_url" defaultValue={book.rights_evidence_url} /></label>
+              <label>{en ? "Licence name" : "نام مجوز"}<input name="license_name" defaultValue={book.license_name} /></label>
+              <button type="submit">{en ? "Save changes and resubmit" : "ذخیره و ارسال برای بررسی"}</button>
+            </form>}
+          </div>
+        ))
+        : <p>{en ? "No books currently need metadata changes." : "در حال حاضر کتابی برای تکمیل اطلاعات وجود ندارد."}</p>}
     </section>}
     {role === "super_admin" && <section className="upload-panel">
       <h2>{en ? "3. Approved books ready to publish" : "۳. کتاب‌های تأییدشده برای انتشار"}</h2>
