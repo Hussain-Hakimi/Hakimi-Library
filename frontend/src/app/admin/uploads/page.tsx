@@ -166,6 +166,7 @@ export default function UploadManagementPage() {
       });
       const verified = await api<UploadSession>(`/admin/book-upload-sessions/${activeSession.id}/verify/`, { method: "POST" });
       setSession(verified); setStep(2); setProgress(100);
+      if (verified.metadata?.page_count) setPageCount(String(verified.metadata.page_count));
       setMessage(en ? "PDF uploaded and integrity-checked successfully." : "فایل PDF با موفقیت بارگذاری و بررسی صحت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (en ? "Upload failed." : "بارگذاری ناموفق بود."));
@@ -175,7 +176,9 @@ export default function UploadManagementPage() {
 
   async function uploadBookAsset(file: File, kind: "cover" | "rights_evidence") {
     if (!session) { setMessage(en ? "Upload and verify the PDF before adding assets." : "پیش از افزودن فایل جانبی، PDF را تأیید کنید."); return; }
-    const contentType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+    const extension = file.name.toLowerCase().split(".").pop();
+    const inferredType = extension === "pdf" ? "application/pdf" : extension === "jpg" || extension === "jpeg" ? "image/jpeg" : extension === "png" ? "image/png" : extension === "webp" ? "image/webp" : "";
+    const contentType = file.type || inferredType;
     setAssetUploading(true);
     try {
       const ticket = await api<{ public_id: string; upload_url: string }>("/admin/book-upload-sessions/" + session.id + "/assets/authorize/", {
