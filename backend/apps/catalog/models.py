@@ -131,7 +131,10 @@ class Book(TimeStampedModel):
         distributable = {self.RightsStatus.PUBLIC_DOMAIN, self.RightsStatus.OPEN_ACCESS, self.RightsStatus.CREATIVE_COMMONS, self.RightsStatus.PERMISSION_GRANTED}
         if self.is_published and (self.rights_review_status != self.ReviewStatus.APPROVED or self.rights_status not in distributable):
             raise ValidationError("A book can only be published after an approved distributable rights review.")
-        if self.is_published and self.distribution_permission not in {
+        was_already_published = bool(
+            self.pk and Book.objects.filter(pk=self.pk, is_published=True).exists()
+        )
+        if self.is_published and not was_already_published and self.distribution_permission not in {
             self.DistributionPermission.GRANTED,
             self.DistributionPermission.NOT_REQUIRED,
         }:
