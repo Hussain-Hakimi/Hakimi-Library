@@ -665,3 +665,78 @@ class FailedBookAssetFinalizationCleanupTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertFalse(BookAsset.objects.filter(storage_key=key).exists())
         self.assertTrue(PendingStorageDeletion.objects.filter(storage_key=key).exists())
+
+
+class ReturnedBookMetadataEditingTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="metadata-editor-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        self.super_admin = User.objects.create_user(
+            username="metadata-editor-super", password="a-secure-password", role=User.Role.SUPER_ADMIN
+        )
+        self.book = Book.objects.create(
+            title="Returned book",
+            slug="returned-book",
+            rights_review_status=Book.ReviewStatus.NEEDS_INFORMATION,
+            rights_status=Book.RightsStatus.PERMISSION_GRANTED,
+        )
+        self.book.reviewed_by = self.super_admin
+        self.book.reviewed_at = timezone.now()
+        self.book.save()
+        BookFile.objects.create(
+            book=self.book,
+            storage_key="books/returned/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            sha256="8" * 64,
+            status=BookFile.UploadStatus.VERIFIED,
+            verified_at=timezone.now(),
+        )
+        self.client.force_login(self.admin)
+
+    def test_admin_can_edit_returned_book_without_reuploading_pdf(self):
+        response = self.client.patch(
+            reverse("update-unpublished-book-metadata", kwargs={"pk": self.book.pk}),
+            {
+                "title_en": "The 7 Habits of Highly Effective People",
+                "title_fa": "هفت عادت مردمان مؤثر",
+                "authors_en": ["Stephen R. Covey"],
+                "authors_fa": ["استفان آر. کاوی"],
+                "language": "fa",
+                "original_language": "en",
+                "publication_year": 2026,
+                "publisher": "Test Publisher",
+                "edition": "Second edition",
+                "isbn13": "9780306406157",
+                "page_count": 320,
+                "category_ids": [],
+                "distribution_permission": "granted",
+                "rights_evidence_url": "https://example.com/permission.pdf",
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.title_fa, "هفت عادت مردمان مؤثر")
+        self.assertEqual(self.book.rights_review_status, Book.ReviewStatus.PENDING)
+        self.assertEqual(self.book.rights_status, Book.RightsStatus.UNKNOWN)
+        self.assertIsNone(self.book.reviewed_by)
+        self.assertEqual(self.book.file.storage_key, "books/returned/book.pdf")
+        author = self.book.authors.get()
+        self.assertEqual(author.name_en, "Stephen R. Covey")
+        self.assertEqual(author.name_fa, "استفان آر. کاوی")
+
+    def test_admin_cannot_edit_published_or_already_approved_books(self):
+        self.book.is_published = True
+        self.book.is_readable = True
+        self.book.rights_review_status = Book.ReviewStatus.APPROVED
+        self.book.rights_status = Book.RightsStatus.OPEN_ACCESS
+        self.book.distribution_permission = Book.DistributionPermission.NOT_REQUIRED
+        self.book.save()
+        response = self.client.patch(
+            reverse("update-unpublished-book-metadata", kwargs={"pk": self.book.pk}),
+            {"title_en": "Changed"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 409)
