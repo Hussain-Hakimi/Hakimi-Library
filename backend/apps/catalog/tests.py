@@ -214,3 +214,32 @@ class BilingualCatalogApiTests(TestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()["title_en"], "The 7 Habits of Highly Effective People")
         self.assertEqual(detail.json()["authors"][0]["name_en"], "Stephen R. Covey")
+
+
+class ExistingPublicationCompatibilityTests(TestCase):
+    def test_existing_published_book_remains_editable_with_legacy_permission_value(self):
+        from apps.ingestion.models import BookFile
+        book = Book.objects.create(
+            title="Existing published title",
+            slug="existing-published-title",
+            rights_status=Book.RightsStatus.OPEN_ACCESS,
+            rights_review_status=Book.ReviewStatus.APPROVED,
+            distribution_permission=Book.DistributionPermission.NOT_REQUIRED,
+        )
+        BookFile.objects.create(
+            book=book,
+            storage_key="books/legacy/existing.pdf",
+            original_filename="existing.pdf",
+            size_bytes=5,
+            status=BookFile.UploadStatus.VERIFIED,
+        )
+        book.is_published = True
+        book.is_readable = True
+        book.save()
+        Book.objects.filter(pk=book.pk).update(
+            distribution_permission=Book.DistributionPermission.UNKNOWN
+        )
+        book.refresh_from_db()
+        book.description = "Existing public content remains editable."
+        book.save()
+        self.assertTrue(book.is_published)
