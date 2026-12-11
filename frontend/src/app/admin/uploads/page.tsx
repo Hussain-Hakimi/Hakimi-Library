@@ -59,11 +59,13 @@ export default function UploadManagementPage() {
           setSession(saved);
           setStep(saved.status === "verified" ? 2 : 1);
           const meta = saved.metadata || {};
-          setTitle(String(meta.title_en || meta.title || ""));
-          setTitleFa(String(meta.title_fa || ""));
+          const legacyTitle = String(meta.title || "");
+          const legacyTitleIsPersian = /[\u0600-\u06FF]/.test(legacyTitle);
+          setTitle(String(meta.title_en || (!legacyTitleIsPersian ? legacyTitle : "")));
+          setTitleFa(String(meta.title_fa || (legacyTitleIsPersian ? legacyTitle : "")));
           const savedAuthors = Array.isArray(meta.authors) ? meta.authors as (string | {name?: string; name_en?: string; name_fa?: string})[] : [];
-          setAuthors(savedAuthors.map(author => typeof author === "string" ? author : (author.name_en || author.name || "")).filter(Boolean).join(", "));
-          setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? "" : (author.name_fa || "")).filter(Boolean).join(", "));
+          setAuthors(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? "" : author) : (author.name_en || "")).filter(Boolean).join(", "));
+          setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? author : "") : (author.name_fa || "")).filter(Boolean).join(", "));
           setLanguage(String(meta.language || "fa"));
           setCategoryIds(Array.isArray(meta.category_ids) ? (meta.category_ids as number[]) : []);
           setDescription(String(meta.description || ""));
