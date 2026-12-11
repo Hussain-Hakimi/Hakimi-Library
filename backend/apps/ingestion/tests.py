@@ -782,3 +782,33 @@ class MultipleBilingualAuthorAlignmentTests(TestCase):
         self.assertEqual(len(authors), 3)
         self.assertEqual(authors[1].name_en, "")
         self.assertEqual(authors[1].name_fa, "نویسنده دو")
+
+
+class BookAssetIntegrityAuditTests(TestCase):
+    def test_verified_book_asset_checksum_is_included_in_audit(self):
+        from .models import BookAsset, BookUploadSession
+        admin = User.objects.create_user(
+            username="asset-audit-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        session = BookUploadSession.objects.create(
+            created_by=admin,
+            storage_key="book-staging/audit/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        asset = BookAsset.objects.create(
+            session=session,
+            uploaded_by=admin,
+            storage_key="book-assets/covers/audit/cover.png",
+            original_filename="cover.png",
+            content_type="image/png",
+            size_bytes=8,
+            kind=BookAsset.Kind.COVER,
+            status=BookAsset.Status.VERIFIED,
+            sha256="",
+        )
+        with patch("apps.ingestion.management.commands.audit_storage_integrity.sha256_object", return_value="a" * 64):
+            call_command("audit_storage_integrity", "--apply", stdout=StringIO())
+        asset.refresh_from_db()
+        self.assertEqual(asset.sha256, "a" * 64)
