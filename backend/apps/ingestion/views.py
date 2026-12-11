@@ -15,6 +15,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from apps.accounts.models import User
 from apps.accounts.permissions import IsAdministrator, IsEditorOrAdministrator, IsModeratorOrAdministrator, IsSuperAdministrator
 from apps.articles.models import PendingStorageDeletion
 from apps.audit.models import AuditLog
