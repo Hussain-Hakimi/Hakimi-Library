@@ -13,7 +13,7 @@ class TimeStampedModel(models.Model):
 
 class Author(TimeStampedModel):
     name = models.CharField(max_length=255, db_index=True)
-    slug = models.SlugField(max_length=280, unique=True)
+    slug = models.SlugField(max_length=280, unique=True, allow_unicode=True)
     biography = models.TextField(blank=True)
 
     class Meta:
@@ -32,7 +32,7 @@ class Category(TimeStampedModel):
     name = models.CharField(max_length=120, unique=True)
     name_en = models.CharField(max_length=120, blank=True)
     name_fa = models.CharField(max_length=120, blank=True)
-    slug = models.SlugField(max_length=140, unique=True)
+    slug = models.SlugField(max_length=140, unique=True, allow_unicode=True)
     description = models.TextField(blank=True)
     description_en = models.TextField(blank=True)
     description_fa = models.TextField(blank=True)
@@ -70,7 +70,7 @@ class Book(TimeStampedModel):
         REJECTED = "rejected", "Rejected"
 
     title = models.CharField(max_length=500, db_index=True)
-    slug = models.SlugField(max_length=540, unique=True)
+    slug = models.SlugField(max_length=540, unique=True, allow_unicode=True)
     description = models.TextField(blank=True)
     authors = models.ManyToManyField(Author, related_name="books")
     categories = models.ManyToManyField(Category, related_name="books", blank=True)
