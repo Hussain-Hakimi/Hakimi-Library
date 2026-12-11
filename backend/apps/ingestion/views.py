@@ -341,7 +341,7 @@ def authorize_book_asset_upload(request, pk):
         return Response({"detail": "Verify the PDF before uploading book assets."}, status=409)
 
     kind = str(request.data.get("kind", "")).strip()
-    filename = PurePosixPath(str(request.data.get("filename", "")).replace("\\\\", "/")).name
+    filename = PurePosixPath(str(request.data.get("filename", "")).replace("\\", "/")).name
     content_type = str(request.data.get("content_type", "")).strip().lower()
     if kind not in {BookAsset.Kind.COVER, BookAsset.Kind.RIGHTS_EVIDENCE}:
         return Response({"detail": "Choose a valid asset type."}, status=400)
@@ -946,7 +946,6 @@ def rights_review(request):
             "rights_holder": book.rights_holder,
             "rights_status": book.rights_status,
             "distribution_permission": book.distribution_permission,
-            "license_name": book.license_name,
             "license_name": book.license_name,
             "permission_source": book.permission_source,
             "rights_evidence_url": book.rights_evidence_url,
