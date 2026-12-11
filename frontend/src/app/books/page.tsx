@@ -20,7 +20,7 @@ export default async function BooksPage({ searchParams }: Props) {
       <form className="catalog-filters">
         <label><span>{en ? "Search" : "جست‌وجو"}</span><input name="search" defaultValue={params.search} placeholder={en ? "Title, author, or topic" : "عنوان، نویسنده یا موضوع"} /></label>
         <label><span>{en ? "Category" : "دسته‌بندی"}</span><select name="category" defaultValue={params.category}><option value="">{en ? "All categories" : "همهٔ دسته‌ها"}</option>{categories?.map(category => <option key={category.slug} value={category.slug}>{categoryLabel(category)}</option>)}</select></label>
-        <label><span>{en ? "Language" : "زبان"}</span><select name="language" defaultValue={params.language}><option value="">{en ? "All languages" : "همهٔ زبان‌ها"}</option><option value="fa">{en ? "Persian / Dari" : "دری / فارسی"}</option><option value="en">English</option></select></label>
+        <label><span>{en ? "Language" : "زبان"}</span><select name="language" defaultValue={params.language}><option value="">{en ? "All languages" : "همهٔ زبان‌ها"}</option><option value="fa">{en ? "Persian / Dari" : "دری / فارسی"}</option><option value="en">English</option><option value="ar">{en ? "Arabic" : "عربی"}</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option></select></label>
         <label><span>{en ? "Sort" : "ترتیب"}</span><select name="ordering" defaultValue={params.ordering ?? "newest"}><option value="newest">{en ? "Newest" : "تازه‌ترین"}</option><option value="title">{en ? "Alphabetical" : "الفبایی"}</option><option value="popular">{en ? "Popular" : "محبوب‌ترین"}</option></select></label>
         <button className="button primary">{en ? "Apply" : "اعمال"}</button>
       </form>
