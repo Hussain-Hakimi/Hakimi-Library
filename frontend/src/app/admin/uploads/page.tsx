@@ -7,6 +7,9 @@ import { useLocale } from "@/i18n/locale-context";
 
 type ImportItem = { id: number; row_number: number; filename: string; status: string; error_message: string; book: number | null };
 type Import = { id: number; summary: Record<string, number>; items: ImportItem[] };
+type UploadSession = { id: number; filename: string; size_bytes: number; status: string; metadata: Record<string, unknown>; failure_reason: string; expires_at: string; book_id: number | null; sha256: string };
+type Category = { id: number; name: string; name_en: string; name_fa: string };
+type Duplicate = { id: number; title: string };
 type RightsBook = { id: number; title: string; authors: string[]; rights_status: string; rights_evidence_url: string; has_verified_file: boolean };
 
 export default function UploadManagementPage() {
@@ -15,12 +18,155 @@ export default function UploadManagementPage() {
   const [batch, setBatch] = useState<Import | null>(null);
   const [rights, setRights] = useState<RightsBook[]>([]);
   const [message, setMessage] = useState("");
+  const [role, setRole] = useState("");
+  const [session, setSession] = useState<UploadSession | null>(null);
+  const [step, setStep] = useState(1);
+  const [progress, setProgress] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [title, setTitle] = useState("");
+  const [authors, setAuthors] = useState("");
+  const [language, setLanguage] = useState("fa");
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+  const [description, setDescription] = useState("");
+  const [publicationYear, setPublicationYear] = useState("");
+  const [publisher, setPublisher] = useState("");
+  const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [duplicates, setDuplicates] = useState<Duplicate[]>([]);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     currentUser().then(user => {
       if (!["super_admin", "admin", "editor", "moderator"].includes(user.role)) throw new Error("Not authorized");
-      return api<RightsBook[]>("/admin/rights-review/");
-    }).then(setRights).catch(() => router.replace("/account"));
+      setRole(user.role);
+      const savedId = window.localStorage.getItem("bargdanesh-book-upload-session");
+      if (savedId && ["super_admin", "admin"].includes(user.role)) {
+        api<UploadSession>(`/admin/book-upload-sessions/${savedId}/`).then(saved => {
+          setSession(saved);
+          setStep(saved.status === "verified" ? 2 : 1);
+          const meta = saved.metadata || {};
+          setTitle(String(meta.title || ""));
+          setAuthors(Array.isArray(meta.authors) ? (meta.authors as string[]).join(", ") : "");
+          setLanguage(String(meta.language || "fa"));
+          setCategoryIds(Array.isArray(meta.category_ids) ? (meta.category_ids as number[]) : []);
+          setDescription(String(meta.description || ""));
+          setPublicationYear(meta.publication_year ? String(meta.publication_year) : "");
+          setPublisher(String(meta.publisher || ""));
+          setCoverImageUrl(String(meta.cover_image_url || ""));
+        }).catch(() => window.localStorage.removeItem("bargdanesh-book-upload-session"));
+      }
+      const rightsRequest = ["super_admin", "admin", "moderator"].includes(user.role) ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
+      const categoryRequest = api<Category[]>("/categories/");
+      return Promise.all([rightsRequest, categoryRequest]);
+    }).then(([rightsResult, categoryResult]) => { setRights(rightsResult); setCategories(categoryResult); }).catch(() => router.replace("/account"));
   }, [router]);
+
+
+  async function uploadFirstPdf(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".pdf") || file.type && file.type !== "application/pdf") {
+      setMessage(en ? "Please choose a valid PDF file." : "لطفاً یک فایل PDF معتبر انتخاب کنید.");
+      return;
+    }
+    if (file.size <= 0 || file.size > 100 * 1024 * 1024) {
+      setMessage(en ? "PDF files must be between 1 byte and 100 MB." : "اندازهٔ فایل PDF باید بین ۱ بایت و ۱۰۰ مگابایت باشد.");
+      return;
+    }
+    setUploading(true); setProgress(0); setMessage("");
+    try {
+      let activeSession = session;
+      if (!activeSession) {
+        activeSession = await api<UploadSession>("/admin/book-upload-sessions/", {
+          method: "POST", body: JSON.stringify({ filename: file.name, size_bytes: file.size }),
+        });
+        setSession(activeSession);
+        if (!title.trim()) setTitle(file.name.replace(/\\.pdf$/i, "").replace(/[_-]+/g, " ").trim());
+        window.localStorage.setItem("bargdanesh-book-upload-session", String(activeSession.id));
+      } else if (activeSession.filename !== file.name || activeSession.size_bytes !== file.size) {
+        throw new Error(en ? "Choose the same PDF used to create this upload session, or finish/cancel that session first." : "همان فایل PDF آغازکنندهٔ این نشست را انتخاب کنید.");
+      }
+      if (activeSession.status === "verified") { setStep(2); return; }
+      const ticket = await api<{ upload_url: string }>(`/admin/book-upload-sessions/${activeSession.id}/authorize/`, { method: "POST" });
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", ticket.upload_url);
+        xhr.setRequestHeader("Content-Type", "application/pdf");
+        xhr.upload.onprogress = event => { if (event.lengthComputable) setProgress(Math.round(event.loaded / event.total * 100)); };
+        xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(en ? "Upload to private storage failed. Please retry." : "بارگذاری در فضای خصوصی ناموفق بود. دوباره تلاش کنید."));
+        xhr.onerror = () => reject(new Error(en ? "Network error during upload. You can retry this session." : "خطای شبکه هنگام بارگذاری. می‌توانید دوباره تلاش کنید."));
+        xhr.onabort = () => reject(new Error(en ? "Upload was interrupted. You can retry." : "بارگذاری متوقف شد. می‌توانید دوباره تلاش کنید."));
+        xhr.send(file);
+      });
+      const verified = await api<UploadSession>(`/admin/book-upload-sessions/${activeSession.id}/verify/`, { method: "POST" });
+      setSession(verified); setStep(2); setProgress(100);
+      setMessage(en ? "PDF uploaded and integrity-checked successfully." : "فایل PDF با موفقیت بارگذاری و بررسی صحت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? "Upload failed." : "بارگذاری ناموفق بود."));
+    } finally { setUploading(false); }
+  }
+
+
+  async function saveBookDraft() {
+    if (!session) return;
+    const authorNames = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
+    setSaving(true);
+    try {
+      const result = await api<{ session: UploadSession }>(`/admin/book-upload-sessions/${session.id}/metadata/`, {
+        method: "PATCH",
+        body: JSON.stringify({ title, authors: authorNames, language, category_ids: categoryIds, description, publication_year: publicationYear || null, publisher, cover_image_url: coverImageUrl }),
+      });
+      setSession(result.session);
+      setMessage(en ? "Draft details saved. You can safely return and continue later." : "پیش‌نویس اطلاعات ذخیره شد؛ می‌توانید بعداً ادامه دهید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? "Could not save draft." : "ذخیرهٔ پیش‌نویس انجام نشد."));
+    } finally { setSaving(false); }
+  }
+
+  async function saveBookMetadata() {
+    if (!session) return;
+    const authorNames = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
+    setSaving(true);
+    try {
+      const result = await api<{ session: UploadSession; possible_duplicates: Duplicate[] }>(`/admin/book-upload-sessions/${session.id}/metadata/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title, authors: authorNames, language, category_ids: categoryIds,
+          description, publication_year: publicationYear || null, publisher,
+          cover_image_url: coverImageUrl,
+        }),
+      });
+      setSession(result.session); setDuplicates(result.possible_duplicates); setStep(3);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? "Could not save book details." : "ذخیرهٔ اطلاعات کتاب انجام نشد."));
+    } finally { setSaving(false); }
+  }
+
+  async function finishBook() {
+    if (!session) return;
+    setSaving(true);
+    try {
+      // Persist the final form state before the atomic backend finalization.
+      const authorNames = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
+      await api(`/admin/book-upload-sessions/${session.id}/metadata/`, {
+        method: "PATCH",
+        body: JSON.stringify({ title, authors: authorNames, language, category_ids: categoryIds, description, publication_year: publicationYear || null, publisher, cover_image_url: coverImageUrl }),
+      });
+      const result = await api<{ book_id: number }> (`/admin/book-upload-sessions/${session.id}/finalize/`, { method: "POST" });
+      window.localStorage.removeItem("bargdanesh-book-upload-session");
+      setSession(null); setStep(1); setTitle(""); setAuthors(""); setDescription(""); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
+      const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
+      setRights(updatedRights);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? "Could not finish the book." : "ثبت نهایی کتاب انجام نشد."));
+    } finally { setSaving(false); }
+  }
+
+  async function discardUploadSession() {
+    if (!session || !window.confirm(en ? "Clear this upload session from this browser? Its storage object will be removed later by the expiry cleanup." : "این نشست از مرورگر پاک شود؟ فایل ذخیره‌شده بعداً با پاک‌سازی زمان‌دار حذف می‌شود.")) return;
+    window.localStorage.removeItem("bargdanesh-book-upload-session");
+    setSession(null); setStep(1); setTitle(""); setAuthors(""); setMessage(en ? "Local session cleared. The server-side session expires automatically." : "نشست محلی پاک شد؛ نشست سرور به‌طور خودکار منقضی می‌شود.");
+  }
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; if (!file) return;
@@ -62,10 +208,61 @@ export default function UploadManagementPage() {
     <p className="admin-intro">{en ? "PDF files are uploaded directly from your browser to private object storage using a short-lived upload permission. They do not pass through the application server." : "PDFها از مرورگر با مجوز کوتاه‌مدت مستقیماً به فضای ذخیره‌سازی خصوصی فرستاده می‌شوند و از سرور برنامه عبور نمی‌کنند."}</p>
     <div className="admin-main-actions"><Link className="button secondary" href="/admin">{en ? "Back to dashboard" : "بازگشت به داشبورد"}</Link></div>
     {message && <p className="form-message" role="status">{message}</p>}
-    <section className="upload-panel"><h2>{en ? "1. Import metadata" : "۱. ورود اطلاعات کتاب"}</h2><p>{en ? "Required CSV columns:" : "ستون‌های لازم:"} <code>filename,title,author,language</code>.</p><input type="file" accept=".csv,text/csv" onChange={importCsv} />
+
+    {["super_admin", "admin"].includes(role) && <section className="upload-panel" dir={en ? "ltr" : "rtl"}>
+      <h2>{en ? "New book — guided upload" : "کتاب جدید — بارگذاری مرحله‌ای"}</h2>
+      <p>{en ? "Upload the PDF first. Add its details after the file is safely verified." : "ابتدا فایل PDF را بارگذاری کنید؛ پس از تأیید صحت فایل، اطلاعات کتاب را وارد کنید."}</p>
+      <div className="admin-main-actions" aria-label={en ? "Upload steps" : "مراحل بارگذاری"}>
+        <span className="button secondary">{step >= 1 ? "1 ✓ " : "1"} {en ? "PDF" : "فایل PDF"}</span>
+        <span className="button secondary">{step >= 2 ? "2 ✓ " : "2"} {en ? "Details" : "اطلاعات"}</span>
+        <span className="button secondary">{step >= 3 ? "3 ✓ " : "3"} {en ? "Review" : "بازبینی"}</span>
+      </div>
+      {step === 1 && <div>
+        <h3>{en ? "Step 1 — Upload your book" : "مرحلهٔ ۱ — بارگذاری کتاب"}</h3>
+        <p>{en ? "PDF only · Maximum 100 MB. Your browser uploads directly to private storage." : "فقط PDF · حداکثر ۱۰۰ مگابایت. مرورگر فایل را مستقیماً به فضای خصوصی می‌فرستد."}</p>
+        {session && <p>{en ? "Saved session" : "نشست ذخیره‌شده"}: {session.filename} · {session.status}</p>}
+        <label className="file-button">{session ? (en ? "Choose the same PDF to resume/retry" : "برای ادامه یا تلاش دوباره همان PDF را انتخاب کنید") : (en ? "Choose PDF" : "انتخاب فایل PDF")}
+          <input type="file" accept="application/pdf,.pdf" disabled={uploading} onChange={uploadFirstPdf} />
+        </label>
+        {uploading && <div><progress max="100" value={progress} /> <span>{progress}%</span><p>{en ? "Uploading and verifying…" : "در حال بارگذاری و بررسی صحت…"}</p></div>}
+        {session?.status === "verified" && <button type="button" onClick={() => setStep(2)}>{en ? "Continue to book details" : "ادامه به اطلاعات کتاب"}</button>}
+        {session && <button type="button" className="button secondary" onClick={discardUploadSession}>{en ? "Clear this session" : "پاک‌کردن این نشست"}</button>}
+      </div>}
+      {step === 2 && <div>
+        <h3>{en ? "Step 2 — Add book information" : "مرحلهٔ ۲ — افزودن اطلاعات کتاب"}</h3>
+        <p>{en ? "PDF verified" : "فایل PDF تأیید شده"} · {session?.filename} · {session ? (session.size_bytes / 1024 / 1024).toFixed(1) : ""} MB</p>
+        <label>{en ? "Book title *" : "عنوان کتاب *"}<input value={title} onChange={event => setTitle(event.target.value)} maxLength={500} required /></label>
+        <label>{en ? "Author(s) * — separate names with commas" : "نویسنده یا نویسندگان * — نام‌ها را با ویرگول جدا کنید"}<input value={authors} onChange={event => setAuthors(event.target.value)} required placeholder={en ? "Author one, Author two" : "نویسندهٔ اول، نویسندهٔ دوم"} /></label>
+        <label>{en ? "Language *" : "زبان *"}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
+        <label>{en ? "Categories" : "دسته‌بندی‌ها"}<select multiple value={categoryIds.map(String)} onChange={event => setCategoryIds(Array.from(event.target.selectedOptions, option => Number(option.value)))}>{categories.map(category => <option key={category.id} value={category.id}>{en ? (category.name_en || category.name) : (category.name_fa || category.name)}</option>)}</select></label>
+        <label>{en ? "Publication year" : "سال انتشار"}<input type="number" min="1000" max={new Date().getFullYear() + 1} value={publicationYear} onChange={event => setPublicationYear(event.target.value)} /></label>
+        <label>{en ? "Publisher" : "ناشر"}<input value={publisher} onChange={event => setPublisher(event.target.value)} maxLength={255} /></label>
+        <label>{en ? "Description" : "توضیحات"}<textarea value={description} onChange={event => setDescription(event.target.value)} rows={4} maxLength={20000} /></label>
+        <label>{en ? "Cover image URL (optional)" : "نشانی تصویر جلد (اختیاری)"}<input type="url" value={coverImageUrl} onChange={event => setCoverImageUrl(event.target.value)} placeholder="https://…" /></label>
+        <p>{en ? "Metadata suggestions must be checked by the administrator. The filename is not treated as verified book metadata." : "اطلاعات کتاب باید توسط مدیر بررسی شود؛ نام فایل به‌عنوان اطلاعات تأییدشده در نظر گرفته نمی‌شود."}</p>
+        <button type="button" className="button secondary" disabled={saving} onClick={saveBookDraft}>{en ? "Save draft and continue later" : "ذخیرهٔ پیش‌نویس و ادامه در آینده"}</button>
+        <button type="button" disabled={saving || !title.trim() || !authors.trim()} onClick={saveBookMetadata}>{saving ? (en ? "Saving…" : "در حال ذخیره…") : (en ? "Save details and review" : "ذخیره و بازبینی")}</button>
+        <button type="button" className="button secondary" onClick={() => setStep(1)}>{en ? "Back" : "بازگشت"}</button>
+      </div>}
+      {step === 3 && <div>
+        <h3>{en ? "Step 3 — Review and finish" : "مرحلهٔ ۳ — بازبینی و ثبت نهایی"}</h3>
+        <p><strong>{en ? "PDF" : "فایل PDF"}:</strong> {session?.filename} · {session?.sha256.slice(0, 16)}…</p>
+        <p><strong>{en ? "Title" : "عنوان"}:</strong> {title}</p>
+        <p><strong>{en ? "Authors" : "نویسندگان"}:</strong> {authors}</p>
+        <p><strong>{en ? "Language" : "زبان"}:</strong> {language}</p>
+        <p><strong>{en ? "Publication year" : "سال انتشار"}:</strong> {publicationYear || "—"}</p>
+        <p><strong>{en ? "Publisher" : "ناشر"}:</strong> {publisher || "—"}</p>
+        <p>{en ? "This book will remain unpublished, with unknown rights and pending review. It cannot be read or downloaded until an authorized rights review approves distribution." : "کتاب منتشرنشده و با وضعیت حقوق نامشخص و در انتظار بررسی ثبت می‌شود. تا تأیید حقوق توزیع، خواندن یا دانلود آن ممکن نیست."}</p>
+        {duplicates.length > 0 && <div role="alert"><strong>{en ? "Possible duplicate books — please check:" : "کتاب‌های احتمالا تکراری — لطفاً بررسی کنید:"}</strong>{duplicates.map(item => <p key={item.id}>#{item.id} · {item.title}</p>)}</div>}
+        <button type="button" disabled={saving} onClick={finishBook}>{saving ? (en ? "Finishing…" : "در حال ثبت…") : (en ? "Finish and save unpublished book" : "ثبت کتاب به‌صورت منتشرنشده")}</button>
+        <button type="button" className="button secondary" onClick={() => setStep(2)}>{en ? "Edit details" : "ویرایش اطلاعات"}</button>
+      </div>}
+    </section>}
+
+    {["super_admin", "admin", "editor"].includes(role) && <section className="upload-panel"><h2>{en ? "1. Import metadata" : "۱. ورود اطلاعات کتاب"}</h2><p>{en ? "Required CSV columns:" : "ستون‌های لازم:"} <code>filename,title,author,language</code>.</p><input type="file" accept=".csv,text/csv" onChange={importCsv} />
       {batch && <><p>{en ? "Summary" : "خلاصه"}: {Object.entries(batch.summary).map(([status, count]) => `${status}: ${count}`).join(" · ")}</p><div className="admin-table"><table><thead><tr><th>{en ? "Row" : "ردیف"}</th><th>PDF</th><th>{en ? "Status" : "وضعیت"}</th><th>{en ? "Action" : "عمل"}</th></tr></thead><tbody>{batch.items.map(item => <tr key={item.id}><td>{item.row_number}</td><td>{item.filename}</td><td>{item.error_message || item.status}</td><td>{item.status === "ready" ? <button type="button" onClick={() => createBook(item)}>{en ? "Create book" : "ساخت کتاب"}</button> : item.book ? <label className="file-button">{en ? "Choose PDF" : "انتخاب PDF"}<input type="file" accept="application/pdf,.pdf" onChange={event => uploadPdf(event, item)} /></label> : "—"}</td></tr>)}</tbody></table></div></>}
-    </section>
-    <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
+    </section>}
+    {["super_admin", "admin", "moderator"].includes(role) && <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
       {rights.length ? rights.map(book => <form key={book.id} className="rights-card" onSubmit={event => approve(event, book)}>
         <div><strong>{book.title}</strong><p>{book.authors.join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p></div>
         <select name="rights_status" defaultValue={book.rights_status}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="public_domain">{en ? "Public domain" : "مالکیت عمومی"}</option><option value="open_access">{en ? "Open access" : "دسترسی باز"}</option><option value="creative_commons">Creative Commons</option><option value="permission_granted">{en ? "Explicit permission" : "اجازهٔ صریح"}</option><option value="restricted">{en ? "Restricted" : "محدود"}</option></select>
@@ -73,6 +270,6 @@ export default function UploadManagementPage() {
         <select name="rights_review_status" defaultValue="approved"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option></select>
         <button>{en ? "Save decision" : "ثبت تصمیم"}</button>
       </form>) : <p>{en ? "No books are waiting for rights review." : "موردی برای بررسی حقوق وجود ندارد."}</p>}
-    </section>
+    </section>}
   </section>;
 }
