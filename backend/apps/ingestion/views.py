@@ -69,7 +69,7 @@ BOOK_METADATA_FIELDS = {
     "description", "short_description", "publication_year", "publisher",
     "edition", "isbn10", "isbn13", "page_count", "keywords",
     "cover_image_url", "source_of_pdf", "rights_holder",
-    "distribution_permission", "permission_source", "rights_evidence_url",
+    "distribution_permission", "permission_source", "rights_evidence_url", "license_name",
 }
 
 
@@ -291,7 +291,7 @@ def save_book_upload_metadata(request, pk):
     metadata["keywords"] = [item.strip()[:60] for item in keywords if item.strip()][:30]
 
     for field, limit in {
-        "publisher": 255, "edition": 120, "source_of_pdf": 500,
+        "publisher": 255, "edition": 120, "license_name": 255, "source_of_pdf": 500,
         "rights_holder": 500, "permission_source": 500,
         "short_description": 1000,
     }.items():
@@ -538,6 +538,7 @@ def finalize_book_upload_session(request, pk):
             permission_source=metadata.get("permission_source", ""),
             distribution_permission=metadata.get("distribution_permission", Book.DistributionPermission.UNKNOWN),
             rights_evidence_url=metadata.get("rights_evidence_url", ""),
+            license_name=metadata.get("license_name", ""),
             uploaded_by=request.user,
             file_format="PDF",
             file_size_bytes=session.size_bytes,
@@ -756,6 +757,7 @@ def rights_review(request):
             "rights_holder": book.rights_holder,
             "rights_status": book.rights_status,
             "distribution_permission": book.distribution_permission,
+            "license_name": book.license_name,
             "permission_source": book.permission_source,
             "rights_evidence_url": book.rights_evidence_url,
             "rights_review_notes": book.rights_review_notes,
@@ -795,6 +797,7 @@ def rights_review(request):
 
     evidence_url = str(request.data.get("rights_evidence_url", book.rights_evidence_url)).strip()
     permission_source = str(request.data.get("permission_source", book.permission_source)).strip()
+    license_name = str(request.data.get("license_name", book.license_name)).strip()[:255]
     if evidence_url:
         try:
             URLValidator()(evidence_url)
@@ -814,14 +817,17 @@ def rights_review(request):
             kind=BookAsset.Kind.RIGHTS_EVIDENCE,
             status=BookAsset.Status.VERIFIED,
         ).exists()
-        if not evidence_url and not permission_source and not has_verified_evidence_file:
-            return Response({"detail": "Provide a verified rights-evidence file, evidence URL, or legal-basis description before approval."}, status=400)
+        if not evidence_url and not has_verified_evidence_file:
+            return Response({"detail": "Provide a verified rights-evidence file or evidence URL before approval."}, status=400)
+        if rights_status == Book.RightsStatus.CREATIVE_COMMONS and not license_name:
+            return Response({"detail": "Specify the Creative Commons licence before approval."}, status=400)
 
     book.rights_review_status = review_status
     book.rights_status = rights_status
     book.distribution_permission = distribution_permission
     book.rights_evidence_url = evidence_url
     book.permission_source = permission_source
+    book.license_name = license_name
     book.rights_review_notes = str(request.data.get("rights_review_notes", "")).strip()[:10000]
     book.reviewed_by = request.user
     book.reviewed_at = timezone.now()
