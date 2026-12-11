@@ -11,12 +11,14 @@ type UploadSession = { id: number; filename: string; size_bytes: number; status:
 type Category = { id: number; name: string; name_en: string; name_fa: string };
 type Duplicate = { id: number; title: string };
 type RightsBook = { id: number; title: string; title_en: string; title_fa: string; authors: { name: string; name_en: string; name_fa: string }[]; rights_status: string; distribution_permission: string; permission_source: string; rights_evidence_url: string; rights_review_notes: string; has_verified_file: boolean };
+type AdminBook = { id: number; title: string; title_en: string; title_fa: string; is_published: boolean; is_readable: boolean; is_downloadable: boolean; rights_review_status: string; rights_status: string; distribution_permission: string; has_verified_file: boolean };
 
 export default function UploadManagementPage() {
   const en = useLocale() === "en";
   const router = useRouter();
   const [batch, setBatch] = useState<Import | null>(null);
   const [rights, setRights] = useState<RightsBook[]>([]);
+  const [publishQueue, setPublishQueue] = useState<AdminBook[]>([]);
   const [message, setMessage] = useState("");
   const [role, setRole] = useState("");
   const [session, setSession] = useState<UploadSession | null>(null);
@@ -88,9 +90,14 @@ export default function UploadManagementPage() {
         }).catch(() => window.localStorage.removeItem("bargdanesh-book-upload-session"));
       }
       const rightsRequest = user.role === "super_admin" ? api<RightsBook[]>("/admin/rights-review/") : Promise.resolve([] as RightsBook[]);
+      const publishRequest = user.role === "super_admin" ? api<AdminBook[]>("/admin/books/") : Promise.resolve([] as AdminBook[]);
       const categoryRequest = api<Category[]>("/categories/");
-      return Promise.all([rightsRequest, categoryRequest]);
-    }).then(([rightsResult, categoryResult]) => { setRights(rightsResult); setCategories(categoryResult); }).catch(() => router.replace("/account"));
+      return Promise.all([rightsRequest, categoryRequest, publishRequest]);
+    }).then(([rightsResult, categoryResult, publishResult]) => {
+      setRights(rightsResult);
+      setCategories(categoryResult);
+      setPublishQueue(publishResult);
+    }).catch(() => router.replace("/account"));
   }, [router]);
 
 
@@ -203,7 +210,9 @@ export default function UploadManagementPage() {
       setSession(null); setStep(1); setTitle(""); setAuthors(""); setDescription(""); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
       if (role === "super_admin") {
         const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
+        const updatedBooks = await api<AdminBook[]>("/admin/books/");
         setRights(updatedRights);
+        setPublishQueue(updatedBooks);
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (en ? "Could not finish the book." : "ثبت نهایی کتاب انجام نشد."));
@@ -254,8 +263,23 @@ export default function UploadManagementPage() {
         rights_review_notes: form.get("rights_review_notes"),
       }) });
       setRights(current => current.filter(item => item.id !== book.id));
+      const updatedBooks = await api<AdminBook[]>("/admin/books/");
+      setPublishQueue(updatedBooks);
       setMessage(en ? "Rights decision saved." : "تصمیم حقوقی ثبت شد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Could not save the decision." : "تصمیم ثبت نشد.")); }
+  }
+
+  async function publishBook(book: AdminBook) {
+    try {
+      await api("/admin/books/", {
+        method: "PATCH",
+        body: JSON.stringify({ id: book.id, is_published: true, is_readable: true }),
+      });
+      setPublishQueue(current => current.map(item => item.id === book.id ? { ...item, is_published: true, is_readable: true } : item));
+      setMessage(en ? "Book published and made readable." : "کتاب منتشر شد و امکان خواندن فعال گردید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : (en ? "Could not publish this book." : "انتشار کتاب انجام نشد."));
+    }
   }
 
   return <section className="admin-page container">
@@ -346,6 +370,18 @@ export default function UploadManagementPage() {
         <select name="rights_review_status" defaultValue="needs_information"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option><option value="needs_information">{en ? "Needs information" : "نیازمند اطلاعات بیشتر"}</option></select>
         <button>{en ? "Save decision" : "ثبت تصمیم"}</button>
       </form>) : <p>{en ? "No books are waiting for rights review." : "موردی برای بررسی حقوق وجود ندارد."}</p>}
+    </section>}
+    {role === "super_admin" && <section className="upload-panel">
+      <h2>{en ? "3. Approved books ready to publish" : "۳. کتاب‌های تأییدشده برای انتشار"}</h2>
+      {publishQueue.filter(book => !book.is_published && book.rights_review_status === "approved" && book.has_verified_file).length
+        ? publishQueue.filter(book => !book.is_published && book.rights_review_status === "approved" && book.has_verified_file).map(book => (
+          <div className="rights-card" key={book.id}>
+            <strong>{en ? (book.title_en || book.title) : (book.title_fa || book.title)}</strong>
+            <p>{en ? "Rights approved · PDF verified" : "حقوق تأیید شده · فایل PDF تأیید شده"}</p>
+            <button type="button" onClick={() => publishBook(book)}>{en ? "Publish and enable reading" : "انتشار و فعال‌سازی خواندن"}</button>
+          </div>
+        ))
+        : <p>{en ? "No approved unpublished books are ready to publish." : "کتاب تأییدشده‌ای برای انتشار وجود ندارد."}</p>}
     </section>}
   </section>;
 }
