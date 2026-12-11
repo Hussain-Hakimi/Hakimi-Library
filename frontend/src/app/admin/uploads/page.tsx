@@ -123,8 +123,8 @@ export default function UploadManagementPage() {
   }, [router, applyUploadSession]);
 
   function buildMetadataPayload() {
-    const authorNamesEn = authors.trim() ? authors.split(/[,،\\n]/).map(value => value.trim()) : [];
-    const authorNamesFa = authorsFa.trim() ? authorsFa.split(/[,،\\n]/).map(value => value.trim()) : [];
+    const authorNamesEn = authors.trim() ? authors.split(/[,،\n]/).map(value => value.trim()) : [];
+    const authorNamesFa = authorsFa.trim() ? authorsFa.split(/[,،\n]/).map(value => value.trim()) : [];
     const authorCount = Math.max(authorNamesEn.length, authorNamesFa.length);
     const canonicalAuthors = Array.from({ length: authorCount }, (_, index) => authorNamesEn[index] || authorNamesFa[index] || "");
     return {
@@ -134,7 +134,7 @@ export default function UploadManagementPage() {
       category_ids: categoryIds, description, short_description: shortDescription,
       publication_year: publicationYear || null, publisher, edition, isbn10, isbn13,
       page_count: pageCount || null,
-      keywords: keywords.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean),
+      keywords: keywords.split(/[,،\n]/).map(value => value.trim()).filter(Boolean),
       cover_image_url: coverImageUrl, source_of_pdf: sourceOfPdf, rights_holder: rightsHolder,
       distribution_permission: distributionPermission, permission_source: permissionSource,
       rights_evidence_url: rightsEvidenceUrl, license_name: licenseName,
@@ -340,7 +340,7 @@ export default function UploadManagementPage() {
   async function saveReturnedBook(event: FormEvent<HTMLFormElement>, book: AdminBook) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const split = (value: FormDataEntryValue | null) => String(value || "").trim() ? String(value).split(/[,،\\n]/).map(item => item.trim()) : [];
+    const split = (value: FormDataEntryValue | null) => String(value || "").trim() ? String(value).split(/[,،\n]/).map(item => item.trim()) : [];
     const payload = {
       title_en: String(form.get("title_en") || ""),
       title_fa: String(form.get("title_fa") || ""),
