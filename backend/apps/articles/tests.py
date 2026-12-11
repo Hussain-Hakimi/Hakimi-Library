@@ -517,7 +517,7 @@ class ArticleUploadReconciliationTests(TestCase):
             ),
             patch(
                 "apps.articles.storage.article_object_signature",
-                return_value=b"\\x89PNG\\r\\n\\x1a\\n",
+                return_value=b"\x89PNG\r\n\x1a\n",
             ),
             patch(
                 "apps.articles.storage.article_object_sha256",
