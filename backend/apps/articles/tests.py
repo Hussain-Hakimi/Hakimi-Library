@@ -1,4 +1,11 @@
+from datetime import timedelta
+from io import StringIO
+from unittest.mock import patch
+
+from botocore.exceptions import ClientError
+from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
 from django.urls import reverse
 from unittest.mock import patch
 
@@ -451,6 +458,76 @@ class ArticleApiTests(TestCase):
         media = ArticleMedia.objects.get(public_id=response.json()["public_id"])
         self.assertFalse(media.verified)
         self.assertTrue(media.storage_key.startswith("articles/covers/"))
+
+
+class ArticleUploadReconciliationTests(TestCase):
+    def setUp(self):
+        self.editor = User.objects.create_user(
+            username="media-reconcile-editor",
+            password="a-secure-password",
+            role=User.Role.EDITOR,
+        )
+        category = ArticleCategory.objects.create(
+            name="Media reconciliation",
+            slug="media-reconciliation",
+        )
+        self.article = Article.objects.create(
+            title="Media reconciliation article",
+            slug="media-reconciliation-article",
+            author=self.editor,
+            category=category,
+        )
+        self.media = ArticleMedia.objects.create(
+            article=self.article,
+            uploaded_by=self.editor,
+            storage_key="articles/inline/stale.png",
+            original_filename="stale.png",
+            content_type="image/png",
+            size_bytes=8,
+            purpose=ArticleMedia.Purpose.INLINE,
+        )
+        ArticleMedia.objects.filter(pk=self.media.pk).update(
+            created_at=timezone.now() - timedelta(hours=48)
+        )
+
+    def test_article_upload_reconciliation_dry_run_preserves_missing_record(self):
+        missing = ClientError(
+            {"Error": {"Code": "404", "Message": "Not Found"}},
+            "HeadObject",
+        )
+        with patch("apps.articles.storage.head_article_object", side_effect=missing):
+            call_command("reconcile_article_uploads", stdout=StringIO())
+        self.assertTrue(ArticleMedia.objects.filter(pk=self.media.pk).exists())
+
+    def test_article_upload_reconciliation_removes_missing_record_on_apply(self):
+        missing = ClientError(
+            {"Error": {"Code": "404", "Message": "Not Found"}},
+            "HeadObject",
+        )
+        with patch("apps.articles.storage.head_article_object", side_effect=missing):
+            call_command("reconcile_article_uploads", "--apply", stdout=StringIO())
+        self.assertFalse(ArticleMedia.objects.filter(pk=self.media.pk).exists())
+        self.assertTrue(Article.objects.filter(pk=self.article.pk).exists())
+
+    def test_article_upload_reconciliation_recovers_valid_image_and_hash(self):
+        with (
+            patch(
+                "apps.articles.storage.head_article_object",
+                return_value={"ContentLength": 8, "ContentType": "image/png"},
+            ),
+            patch(
+                "apps.articles.storage.article_object_signature",
+                return_value=b"\\x89PNG\\r\\n\\x1a\\n",
+            ),
+            patch(
+                "apps.articles.storage.article_object_sha256",
+                return_value="d" * 64,
+            ),
+        ):
+            call_command("reconcile_article_uploads", "--apply", stdout=StringIO())
+        self.media.refresh_from_db()
+        self.assertTrue(self.media.verified)
+        self.assertEqual(self.media.sha256, "d" * 64)
 
 
 class ArticleCategoryPermissionTests(TestCase):
