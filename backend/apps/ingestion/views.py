@@ -64,12 +64,13 @@ def verify_upload(request, pk):
     try:
         metadata = head_object(item.storage_key)
         signature = pdf_signature(item.storage_key)
-        checksum = sha256_object(item.storage_key)
-    except (ClientError, BotoCoreError, ImproperlyConfigured):
+    except (ClientError, BotoCoreError):
         item.status = BookFile.UploadStatus.FAILED
         item.failure_reason = "Object could not be read from private storage."
         item.save(update_fields=["status", "failure_reason"])
         return Response(BookFileSerializer(item).data, status=400)
+    except ImproperlyConfigured:
+        return Response({"detail": "Private object storage is not configured."}, status=503)
 
     stored_size = metadata.get("ContentLength", 0)
     if (
@@ -80,6 +81,14 @@ def verify_upload(request, pk):
     ):
         item.status = BookFile.UploadStatus.FAILED
         item.failure_reason = "Storage object failed PDF type, signature, or size validation."
+        item.save(update_fields=["status", "failure_reason"])
+        return Response(BookFileSerializer(item).data, status=400)
+
+    try:
+        checksum = sha256_object(item.storage_key)
+    except (ClientError, BotoCoreError):
+        item.status = BookFile.UploadStatus.FAILED
+        item.failure_reason = "PDF checksum could not be calculated from storage."
         item.save(update_fields=["status", "failure_reason"])
         return Response(BookFileSerializer(item).data, status=400)
 
@@ -101,6 +110,8 @@ def verify_upload(request, pk):
     return Response(BookFileSerializer(item).data)
 
 
+@api_view(["POST"])
+@permission_classes([IsEditorOrAdministrator])
 def import_csv(request):
     source = request.data.get("csv", "")
     filename = request.data.get("filename", "metadata.csv")
