@@ -48,7 +48,12 @@ class AdminBookSerializer(serializers.ModelSerializer):
             "id", "title", "title_en", "title_fa", "slug", "authors",
             "is_published", "is_readable", "is_downloadable",
             "rights_review_status", "rights_status", "distribution_permission",
-            "publication_year", "has_verified_file",
+            "publication_year", "has_verified_file", "language", "original_title",
+            "original_language", "description", "short_description", "publisher",
+            "edition", "isbn10", "isbn13", "page_count", "keywords",
+            "cover_image_url", "source_of_pdf", "rights_holder",
+            "distribution_permission", "permission_source", "rights_evidence_url",
+            "license_name", "rights_review_notes",
         )
 
     def get_has_verified_file(self, book):
