@@ -484,6 +484,169 @@ def book_cover_media(request, public_id):
         return Response({"detail": "Book cover is temporarily unavailable."}, status=503)
 
 
+@api_view(["PATCH"])
+@permission_classes([IsAdministrator])
+def update_unpublished_book_metadata(request, pk):
+    book = get_object_or_404(Book, pk=pk)
+    if book.is_published:
+        return Response({"detail": "Published books cannot be edited through the draft workflow."}, status=409)
+
+    title_en = str(request.data.get("title_en", book.title_en)).strip()
+    title_fa = str(request.data.get("title_fa", book.title_fa)).strip()
+    title = title_en or title_fa
+    if not title or len(title_en) > 500 or len(title_fa) > 500:
+        return Response({"detail": "At least one valid English or Persian title is required."}, status=400)
+
+    language = request.data.get("language", book.language)
+    if language not in {choice[0] for choice in Book.Language.choices}:
+        return Response({"detail": "Choose a valid book language."}, status=400)
+
+    def names_list(value):
+        if isinstance(value, str):
+            return [item.strip() for item in value.replace("،", ",").split(",") if item.strip()]
+        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            return [item.strip() for item in value if item.strip()]
+        raise ValueError("Author names must be comma-separated text or a list.")
+
+    try:
+        authors_en = names_list(request.data.get("authors_en", [a.name_en or a.name for a in book.authors.all()]))
+        authors_fa = names_list(request.data.get("authors_fa", [a.name_fa for a in book.authors.all() if a.name_fa]))
+        category_ids = request.data.get("category_ids", list(book.categories.values_list("id", flat=True)))
+        if not isinstance(category_ids, list) or any(not str(value).isdigit() for value in category_ids):
+            raise ValueError("Choose valid categories.")
+        category_ids = [int(value) for value in category_ids]
+        if Category.objects.filter(pk__in=category_ids).count() != len(set(category_ids)):
+            raise ValueError("One or more categories do not exist.")
+        year = request.data.get("publication_year", book.publication_year)
+        year = int(year) if year not in (None, "") else None
+        if year is not None and not 1000 <= year <= timezone.now().year + 1:
+            raise ValueError("Publication year is outside the accepted range.")
+        page_count = request.data.get("page_count", book.page_count)
+        page_count = int(page_count) if page_count not in (None, "") else None
+        if page_count is not None and not 1 <= page_count <= 1000000:
+            raise ValueError("Page count is outside the accepted range.")
+        isbn10 = str(request.data.get("isbn10", book.isbn10)).replace("-", "").replace(" ", "").upper()
+        isbn13 = str(request.data.get("isbn13", book.isbn13)).replace("-", "").replace(" ", "")
+        if isbn10 and not _valid_isbn10(isbn10):
+            raise ValueError("ISBN-10 check digit is invalid.")
+        if isbn13 and not _valid_isbn13(isbn13):
+            raise ValueError("ISBN-13 check digit is invalid.")
+    except (TypeError, ValueError) as exc:
+        return Response({"detail": str(exc)}, status=400)
+
+    author_count = max(len(authors_en), len(authors_fa))
+    if not author_count or author_count > 20 or any(len(name) > 255 for name in authors_en + authors_fa):
+        return Response({"detail": "Add between 1 and 20 valid authors."}, status=400)
+
+    def text_value(field, limit):
+        return str(request.data.get(field, getattr(book, field, ""))).strip()[:limit]
+
+    cover_url = text_value("cover_image_url", 1000)
+    evidence_url = text_value("rights_evidence_url", 1000)
+    for value, label in ((cover_url, "cover image"), (evidence_url, "rights evidence")):
+        if value:
+            try:
+                URLValidator()(value)
+            except ValidationError:
+                return Response({"detail": f"Enter a valid {label} URL."}, status=400)
+
+    distribution_permission = request.data.get("distribution_permission", book.distribution_permission)
+    if distribution_permission not in {choice[0] for choice in Book.DistributionPermission.choices}:
+        return Response({"detail": "Choose a valid distribution-permission status."}, status=400)
+
+    with transaction.atomic():
+        book.title = title
+        book.title_en = title_en
+        book.title_fa = title_fa
+        book.original_title = text_value("original_title", 500)
+        book.original_language = text_value("original_language", 12)
+        book.language = language
+        book.description = text_value("description", 20000)
+        book.short_description = text_value("short_description", 1000)
+        book.publication_year = year
+        book.publisher = text_value("publisher", 255)
+        book.edition = text_value("edition", 120)
+        book.isbn10 = isbn10
+        book.isbn13 = isbn13
+        book.page_count = page_count
+        keywords = request.data.get("keywords", book.keywords)
+        if isinstance(keywords, str):
+            keywords = [item.strip() for item in keywords.replace("،", ",").split(",") if item.strip()]
+        if not isinstance(keywords, list) or any(not isinstance(item, str) for item in keywords):
+            return Response({"detail": "Keywords must be a list or comma-separated text."}, status=400)
+        book.keywords = [item.strip()[:60] for item in keywords if item.strip()][:30]
+        book.cover_image_url = cover_url
+        book.source_of_pdf = text_value("source_of_pdf", 500)
+        book.rights_holder = text_value("rights_holder", 500)
+        book.permission_source = text_value("permission_source", 500)
+        book.rights_evidence_url = evidence_url
+        book.license_name = text_value("license_name", 255)
+        book.distribution_permission = distribution_permission
+
+        base_slug = slugify(title_en or title_fa, allow_unicode=True)[:520] or f"book-{uuid4().hex[:12]}"
+        candidate = base_slug
+        suffix = 2
+        while Book.objects.filter(slug=candidate).exclude(pk=book.pk).exists():
+            candidate = f"{base_slug[:510]}-{suffix}"
+            suffix += 1
+        book.slug = candidate
+        if book.rights_review_status in {Book.ReviewStatus.NEEDS_INFORMATION, Book.ReviewStatus.REJECTED}:
+            book.rights_review_status = Book.ReviewStatus.PENDING
+            book.rights_status = Book.RightsStatus.UNKNOWN
+            book.reviewed_by = None
+            book.reviewed_at = None
+        book.save()
+
+        authors = []
+        for index in range(author_count):
+            name_en = authors_en[index] if index < len(authors_en) else ""
+            name_fa = authors_fa[index] if index < len(authors_fa) else ""
+            canonical = name_en or name_fa
+            author_match = Q(name__iexact=canonical)
+            if name_en:
+                author_match |= Q(name_en__iexact=name_en)
+            if name_fa:
+                author_match |= Q(name_fa__iexact=name_fa)
+            author = Author.objects.filter(author_match).first()
+            if author:
+                changed = []
+                if name_en and author.name_en != name_en:
+                    author.name_en = name_en
+                    changed.append("name_en")
+                if name_fa and author.name_fa != name_fa:
+                    author.name_fa = name_fa
+                    changed.append("name_fa")
+                if changed:
+                    author.save(update_fields=changed + ["updated_at"])
+            else:
+                author_slug = slugify(canonical, allow_unicode=True)[:280] or f"author-{uuid4().hex[:10]}"
+                candidate_author_slug = author_slug
+                suffix = 2
+                while Author.objects.filter(slug=candidate_author_slug).exists():
+                    candidate_author_slug = f"{author_slug[:270]}-{suffix}"
+                    suffix += 1
+                author = Author.objects.create(
+                    name=canonical, name_en=name_en, name_fa=name_fa, slug=candidate_author_slug
+                )
+            authors.append(author)
+        book.authors.set(authors)
+        book.categories.set(category_ids)
+
+    audit(request, "update_unpublished_book_metadata", book, {
+        "title_en": book.title_en,
+        "title_fa": book.title_fa,
+        "rights_review_status": book.rights_review_status,
+    })
+    return Response({
+        "id": book.id,
+        "title": book.title,
+        "title_en": book.title_en,
+        "title_fa": book.title_fa,
+        "slug": book.slug,
+        "rights_review_status": book.rights_review_status,
+    })
+
+
 @api_view(["POST"])
 @permission_classes([IsAdministrator])
 def finalize_book_upload_session(request, pk):
