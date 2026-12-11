@@ -87,11 +87,11 @@ class PdfUploadIntegrityTests(TestCase):
         )
         with (
             patch(
-                "apps.ingestion.storage.head_object",
+                "apps.ingestion.management.commands.reconcile_book_uploads.head_object",
                 return_value={"ContentType": "application/pdf", "ContentLength": 5},
             ),
-            patch("apps.ingestion.storage.pdf_signature", return_value=b"%PDF-"),
-            patch("apps.ingestion.storage.sha256_object", return_value="c" * 64),
+            patch("apps.ingestion.management.commands.reconcile_book_uploads.pdf_signature", return_value=b"%PDF-"),
+            patch("apps.ingestion.management.commands.reconcile_book_uploads.sha256_object", return_value="c" * 64),
         ):
             call_command("reconcile_book_uploads", "--apply", stdout=StringIO())
 
@@ -107,7 +107,7 @@ class PdfUploadIntegrityTests(TestCase):
             {"Error": {"Code": "404", "Message": "Not Found"}},
             "HeadObject",
         )
-        with patch("apps.ingestion.storage.head_object", side_effect=missing):
+        with patch("apps.ingestion.management.commands.reconcile_book_uploads.head_object", side_effect=missing):
             call_command("reconcile_book_uploads", "--apply", stdout=StringIO())
 
         self.assertFalse(BookFile.objects.filter(pk=self.file.pk).exists())
@@ -121,7 +121,7 @@ class PdfUploadIntegrityTests(TestCase):
             {"Error": {"Code": "404", "Message": "Not Found"}},
             "HeadObject",
         )
-        with patch("apps.ingestion.storage.head_object", side_effect=missing):
+        with patch("apps.ingestion.management.commands.reconcile_book_uploads.head_object", side_effect=missing):
             call_command("reconcile_book_uploads", stdout=StringIO())
 
         self.assertTrue(BookFile.objects.filter(pk=self.file.pk).exists())
