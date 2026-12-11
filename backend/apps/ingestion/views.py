@@ -16,6 +16,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from apps.accounts.permissions import IsAdministrator, IsEditorOrAdministrator, IsModeratorOrAdministrator, IsSuperAdministrator
+from apps.articles.models import PendingStorageDeletion
 from apps.audit.models import AuditLog
 from apps.catalog.models import Author, Book, Category
 from .models import BookAsset, BookFile, BookUploadSession, BulkImport, BulkImportItem
@@ -603,6 +604,11 @@ def finalize_book_upload_session(request, pk):
             asset.book = book
             asset.session = None
             asset.save(update_fields=["book", "session"])
+        # Failed or interrupted optional uploads must not become permanent
+        # orphaned objects after their parent upload session is finalized.
+        for asset in session.assets.exclude(status=BookAsset.Status.VERIFIED):
+            PendingStorageDeletion.objects.get_or_create(storage_key=asset.storage_key)
+            asset.delete()
         if cover_asset:
             book.cover_image_key = cover_asset.storage_key
             book.cover_image_url = f"/api/books/media/{cover_asset.public_id}/"
