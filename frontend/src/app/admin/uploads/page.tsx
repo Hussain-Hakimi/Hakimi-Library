@@ -69,8 +69,8 @@ export default function UploadManagementPage() {
     setTitle(String(meta.title_en || (!legacyTitleIsPersian ? legacyTitle : "")));
     setTitleFa(String(meta.title_fa || (legacyTitleIsPersian ? legacyTitle : "")));
     const savedAuthors = Array.isArray(meta.authors) ? meta.authors as (string | {name?: string; name_en?: string; name_fa?: string})[] : [];
-    setAuthors(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? "" : author) : (author.name_en || "")).filter(Boolean).join(", "));
-    setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? author : "") : (author.name_fa || "")).filter(Boolean).join(", "));
+    setAuthors(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? "" : author) : (author.name_en || "")).join(", "));
+    setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? author : "") : (author.name_fa || "")).join(", "));
     setLanguage(String(meta.language || "fa"));
     setCategoryIds(Array.isArray(meta.category_ids) ? (meta.category_ids as number[]) : []);
     setDescription(String(meta.description || ""));
@@ -123,9 +123,10 @@ export default function UploadManagementPage() {
   }, [router, applyUploadSession]);
 
   function buildMetadataPayload() {
-    const authorNamesEn = authors.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
-    const authorNamesFa = authorsFa.split(/[,،\\n]/).map(value => value.trim()).filter(Boolean);
-    const canonicalAuthors = authorNamesEn.length ? authorNamesEn : authorNamesFa;
+    const authorNamesEn = authors.trim() ? authors.split(/[,،\\n]/).map(value => value.trim()) : [];
+    const authorNamesFa = authorsFa.trim() ? authorsFa.split(/[,،\\n]/).map(value => value.trim()) : [];
+    const authorCount = Math.max(authorNamesEn.length, authorNamesFa.length);
+    const canonicalAuthors = Array.from({ length: authorCount }, (_, index) => authorNamesEn[index] || authorNamesFa[index] || "");
     return {
       title: title.trim() || titleFa.trim(), title_en: title.trim(), title_fa: titleFa.trim(),
       authors: canonicalAuthors, authors_en: authorNamesEn, authors_fa: authorNamesFa,
@@ -339,7 +340,7 @@ export default function UploadManagementPage() {
   async function saveReturnedBook(event: FormEvent<HTMLFormElement>, book: AdminBook) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const split = (value: FormDataEntryValue | null) => String(value || "").split(/[,،\\n]/).map(item => item.trim()).filter(Boolean);
+    const split = (value: FormDataEntryValue | null) => String(value || "").trim() ? String(value).split(/[,،\\n]/).map(item => item.trim()) : [];
     const payload = {
       title_en: String(form.get("title_en") || ""),
       title_fa: String(form.get("title_fa") || ""),
@@ -499,7 +500,7 @@ export default function UploadManagementPage() {
               <label>{en ? "English title" : "عنوان انگلیسی"}<input name="title_en" defaultValue={book.title_en} /></label>
               <label>{en ? "Persian title" : "عنوان فارسی"}<input name="title_fa" defaultValue={book.title_fa} dir="rtl" /></label>
               <label>{en ? "Authors in English (comma-separated)" : "نویسندگان انگلیسی"}<input name="authors_en" defaultValue={book.authors.map(author => author.name_en || author.name).join(", ")} /></label>
-              <label>{en ? "Authors in Persian (comma-separated)" : "نویسندگان فارسی"}<input name="authors_fa" defaultValue={book.authors.map(author => author.name_fa || "").filter(Boolean).join(", ")} dir="rtl" /></label>
+              <label>{en ? "Authors in Persian (comma-separated)" : "نویسندگان فارسی"}<input name="authors_fa" defaultValue={book.authors.map(author => author.name_fa || "").join(", ")} dir="rtl" /></label>
               <label>{en ? "Book language" : "زبان کتاب"}<select name="language" defaultValue={book.language}><option value="fa">Persian / Dari</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">Multilingual</option><option value="other">Other</option></select></label>
               <label>{en ? "Original title" : "عنوان اصلی"}<input name="original_title" defaultValue={book.original_title} /></label>
               <label>{en ? "Original language" : "زبان اصلی"}<input name="original_language" defaultValue={book.original_language} /></label>
