@@ -1,4 +1,5 @@
-# Read-only diagnostic: never print object-storage credential values.\nimport re
+# Read-only diagnostic: never print object-storage credential values.
+import re
 from urllib.parse import urlsplit
 
 from django.conf import settings
