@@ -236,3 +236,161 @@ class PdfFirstBookPublishingTests(TestCase):
         self.client.force_login(other_admin)
         response = self.client.get(reverse("get-book-upload-session", kwargs={"pk": session.pk}))
         self.assertEqual(response.status_code, 404)
+
+
+class BilingualBookMetadataTests(TestCase):
+    def setUp(self):
+        from .models import BookUploadSession
+        self.admin = User.objects.create_user(
+            username="bilingual-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        self.session = BookUploadSession.objects.create(
+            created_by=self.admin,
+            storage_key="book-staging/bilingual/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            sha256="d" * 64,
+            status=BookUploadSession.Status.VERIFIED,
+            verified_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        self.client.force_login(self.admin)
+
+    def test_bilingual_metadata_is_saved_and_finalized(self):
+        metadata = {
+            "title": "The 7 Habits of Highly Effective People",
+            "title_en": "The 7 Habits of Highly Effective People",
+            "title_fa": "هفت عادت مردمان مؤثر",
+            "authors": ["Stephen R. Covey"],
+            "authors_en": ["Stephen R. Covey"],
+            "authors_fa": ["استفان آر. کاوی"],
+            "language": "fa",
+            "original_language": "en",
+            "original_title": "The 7 Habits of Highly Effective People",
+            "publication_year": 2026,
+            "publisher": "Test Publisher",
+            "edition": "Second edition",
+            "isbn13": "9781234567890",
+            "page_count": 320,
+            "short_description": "A short bilingual description.",
+            "keywords": ["habits", "personal development"],
+            "distribution_permission": "pending",
+            "rights_holder": "Publisher",
+            "source_of_pdf": "Publisher-provided copy",
+            "category_ids": [],
+        }
+        saved = self.client.patch(
+            reverse("save-book-upload-metadata", kwargs={"pk": self.session.pk}),
+            metadata,
+            content_type="application/json",
+        )
+        self.assertEqual(saved.status_code, 200, saved.content)
+        finalized = self.client.post(
+            reverse("finalize-book-upload-session", kwargs={"pk": self.session.pk})
+        )
+        self.assertEqual(finalized.status_code, 201, finalized.content)
+        book = Book.objects.get(pk=finalized.json()["book_id"])
+        author = book.authors.get()
+        self.assertEqual(book.title_en, metadata["title_en"])
+        self.assertEqual(book.title_fa, metadata["title_fa"])
+        self.assertEqual(book.original_language, "en")
+        self.assertEqual(book.isbn13, metadata["isbn13"])
+        self.assertEqual(book.page_count, 320)
+        self.assertEqual(author.name_en, "Stephen R. Covey")
+        self.assertEqual(author.name_fa, "استفان آر. کاوی")
+        self.assertEqual(book.uploaded_by, self.admin)
+        self.assertFalse(book.is_published)
+
+    def test_legacy_persian_session_finalizes_without_reupload(self):
+        from .models import BookUploadSession
+        self.session.metadata = {
+            "title": "هفت عادت مردمان مؤثر",
+            "authors": ["استفان آر. کاوی"],
+            "language": "fa",
+        }
+        self.session.save(update_fields=["metadata"])
+        response = self.client.post(
+            reverse("finalize-book-upload-session", kwargs={"pk": self.session.pk})
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        book = Book.objects.get(pk=response.json()["book_id"])
+        self.assertIn("هفت", book.slug)
+        self.assertEqual(book.authors.count(), 1)
+        self.assertEqual(book.file.sha256, "d" * 64)
+
+
+class SuperAdminPublishingPermissionTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="ordinary-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        self.super_admin = User.objects.create_user(
+            username="rights-super-admin", password="a-secure-password", role=User.Role.SUPER_ADMIN
+        )
+        self.book = Book.objects.create(title="Rights controlled book", slug="rights-controlled-book")
+        BookFile.objects.create(
+            book=self.book,
+            storage_key="books/rights-controlled/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            sha256="e" * 64,
+            status=BookFile.UploadStatus.VERIFIED,
+            verified_at=timezone.now(),
+        )
+
+    def test_ordinary_admin_cannot_read_or_decide_rights_review(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("rights-review")).status_code, 403)
+        response = self.client.patch(
+            reverse("rights-review"),
+            {
+                "book_id": self.book.pk,
+                "rights_review_status": "approved",
+                "rights_status": "permission_granted",
+                "distribution_permission": "granted",
+                "permission_source": "Signed permission",
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_ordinary_admin_cannot_publish_or_enable_reader_access(self):
+        self.client.force_login(self.admin)
+        response = self.client.patch(
+            reverse("admin-books"),
+            {"id": self.book.pk, "is_published": True, "is_readable": True},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.book.refresh_from_db()
+        self.assertFalse(self.book.is_published)
+        self.assertFalse(self.book.is_readable)
+
+    def test_super_admin_can_approve_with_evidence_and_publish(self):
+        self.client.force_login(self.super_admin)
+        review = self.client.patch(
+            reverse("rights-review"),
+            {
+                "book_id": self.book.pk,
+                "rights_review_status": "approved",
+                "rights_status": "permission_granted",
+                "distribution_permission": "granted",
+                "permission_source": "Signed written permission from the rights holder.",
+                "rights_review_notes": "Evidence checked by Super Admin.",
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(review.status_code, 200, review.content)
+        publish = self.client.patch(
+            reverse("admin-books"),
+            {"id": self.book.pk, "is_published": True, "is_readable": True},
+            content_type="application/json",
+        )
+        self.assertEqual(publish.status_code, 200, publish.content)
+        self.book.refresh_from_db()
+        self.assertTrue(self.book.is_published)
+        self.assertTrue(self.book.is_readable)
+        self.assertEqual(self.book.reviewed_by, self.super_admin)
+        self.assertEqual(self.book.published_by, self.super_admin)
+        self.assertIsNotNone(self.book.reviewed_at)
+        self.assertIsNotNone(self.book.published_at)
