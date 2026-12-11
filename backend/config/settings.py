@@ -103,7 +103,7 @@ INSTALLED_APPS = [
     "apps.library",
     "apps.community",
     "apps.audit",
-    "apps.ingestion",
+    "apps.ingestion.apps.IngestionConfig",
     "apps.articles",
 ]
 

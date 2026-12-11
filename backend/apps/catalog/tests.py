@@ -12,7 +12,7 @@ class CatalogModelTests(TestCase):
             book.full_clean()
 
     def test_approved_book_still_requires_verified_private_file_to_publish(self):
-        book = Book(title="Approved but missing file", is_published=True, rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED)
+        book = Book(title="Approved but missing file", is_published=True, rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED, distribution_permission=Book.DistributionPermission.NOT_REQUIRED)
         with self.assertRaises(ValidationError):
             book.full_clean()
 
@@ -21,7 +21,7 @@ class CatalogApiTests(TestCase):
     def setUp(self):
         author = Author.objects.create(name="Simin Daneshvar")
         category = Category.objects.create(name="Novel")
-        self.book = Book.objects.create(title="Savushun", slug="savushun", rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED)
+        self.book = Book.objects.create(title="Savushun", slug="savushun", rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED, distribution_permission=Book.DistributionPermission.NOT_REQUIRED)
         from apps.ingestion.models import BookFile
         BookFile.objects.create(book=self.book, storage_key="books/test/savushun.pdf", original_filename="savushun.pdf", status=BookFile.UploadStatus.VERIFIED)
         self.book.is_published = True
@@ -173,3 +173,73 @@ class UnicodeCatalogSlugTests(TestCase):
     def test_english_book_slug_remains_ascii_compatible(self):
         book = Book.objects.create(title="The 7 Habits of Highly Effective People")
         self.assertEqual(book.slug, "the-7-habits-of-highly-effective-people")
+
+
+class BilingualCatalogApiTests(TestCase):
+    def test_persian_title_is_searchable_and_unicode_slug_route_resolves(self):
+        from apps.ingestion.models import BookFile
+
+        author = Author.objects.create(
+            name="استفان آر. کاوی",
+            name_en="Stephen R. Covey",
+            name_fa="استفان آر. کاوی",
+        )
+        book = Book.objects.create(
+            title="هفت عادت مردمان مؤثر",
+            title_fa="هفت عادت مردمان مؤثر",
+            title_en="The 7 Habits of Highly Effective People",
+            slug="هفت-عادت-مردمان-مؤثر",
+            rights_status=Book.RightsStatus.OPEN_ACCESS,
+            rights_review_status=Book.ReviewStatus.APPROVED,
+            distribution_permission=Book.DistributionPermission.NOT_REQUIRED,
+        )
+        book.authors.add(author)
+        BookFile.objects.create(
+            book=book,
+            storage_key="books/bilingual/persian-title.pdf",
+            original_filename="persian-title.pdf",
+            size_bytes=5,
+            status=BookFile.UploadStatus.VERIFIED,
+        )
+        book.is_published = True
+        book.is_readable = True
+        book.save()
+
+        search = self.client.get(reverse("book-list"), {"search": "هفت عادت"})
+        self.assertEqual(search.status_code, 200)
+        self.assertEqual(search.json()["count"], 1)
+        self.assertEqual(search.json()["results"][0]["title_fa"], "هفت عادت مردمان مؤثر")
+
+        detail = self.client.get(reverse("book-detail", kwargs={"slug": book.slug}))
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["title_en"], "The 7 Habits of Highly Effective People")
+        self.assertEqual(detail.json()["authors"][0]["name_en"], "Stephen R. Covey")
+
+
+class ExistingPublicationCompatibilityTests(TestCase):
+    def test_existing_published_book_remains_editable_with_legacy_permission_value(self):
+        from apps.ingestion.models import BookFile
+        book = Book.objects.create(
+            title="Existing published title",
+            slug="existing-published-title",
+            rights_status=Book.RightsStatus.OPEN_ACCESS,
+            rights_review_status=Book.ReviewStatus.APPROVED,
+            distribution_permission=Book.DistributionPermission.NOT_REQUIRED,
+        )
+        BookFile.objects.create(
+            book=book,
+            storage_key="books/legacy/existing.pdf",
+            original_filename="existing.pdf",
+            size_bytes=5,
+            status=BookFile.UploadStatus.VERIFIED,
+        )
+        book.is_published = True
+        book.is_readable = True
+        book.save()
+        Book.objects.filter(pk=book.pk).update(
+            distribution_permission=Book.DistributionPermission.UNKNOWN
+        )
+        book.refresh_from_db()
+        book.description = "Existing public content remains editable."
+        book.save()
+        self.assertTrue(book.is_published)

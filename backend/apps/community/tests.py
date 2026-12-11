@@ -14,6 +14,7 @@ class ReviewApiTests(TestCase):
             slug="reviewable",
             rights_status=Book.RightsStatus.OPEN_ACCESS,
             rights_review_status=Book.ReviewStatus.APPROVED,
+            distribution_permission=Book.DistributionPermission.NOT_REQUIRED,
         )
         BookFile.objects.create(book=self.book, storage_key="books/test/reviewable.pdf", original_filename="reviewable.pdf", status=BookFile.UploadStatus.VERIFIED)
         self.book.is_published = True

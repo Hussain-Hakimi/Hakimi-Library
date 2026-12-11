@@ -22,7 +22,7 @@ def book_list(request):
     queryset = Book.objects.filter(is_published=True, rights_review_status=Book.ReviewStatus.APPROVED).select_related().prefetch_related("authors", "categories")
     search = request.query_params.get("search", "").strip()
     if search:
-        queryset = queryset.filter(Q(title__icontains=search) | Q(description__icontains=search) | Q(authors__name__icontains=search)).distinct()
+        queryset = queryset.filter(Q(title__icontains=search) | Q(title_en__icontains=search) | Q(title_fa__icontains=search) | Q(description__icontains=search) | Q(authors__name__icontains=search) | Q(authors__name_en__icontains=search) | Q(authors__name_fa__icontains=search)).distinct()
     if category := request.query_params.get("category"):
         queryset = queryset.filter(categories__slug=category)
     if language := request.query_params.get("language"):

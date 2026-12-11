@@ -7,7 +7,7 @@ from apps.catalog.models import Book
 class PersonalLibraryApiTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="reader", password="a-secure-password")
-        self.book = Book.objects.create(title="Approved", slug="approved", rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED)
+        self.book = Book.objects.create(title="Approved", slug="approved", rights_status=Book.RightsStatus.OPEN_ACCESS, rights_review_status=Book.ReviewStatus.APPROVED, distribution_permission=Book.DistributionPermission.NOT_REQUIRED)
         from apps.ingestion.models import BookFile
         BookFile.objects.create(book=self.book, storage_key="books/test/approved.pdf", original_filename="approved.pdf", status=BookFile.UploadStatus.VERIFIED)
         self.book.is_published = True
