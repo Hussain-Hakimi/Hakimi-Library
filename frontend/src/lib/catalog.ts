@@ -1,6 +1,6 @@
-export type Author = { name: string; slug: string };
+export type Author = { name: string; name_en?: string; name_fa?: string; slug: string };
 export type Category = { id?: number; name: string; name_en?: string; name_fa?: string; slug: string; description: string; description_en?: string; description_fa?: string; book_count?: number };
-export type Book = { title: string; slug: string; authors: Author[]; categories: Category[]; language: "fa" | "en" | "other"; cover_image_url: string; publication_year: number | null; is_readable: boolean; is_downloadable: boolean; description?: string; publisher?: string; file_format?: string; file_size_bytes?: number | null; license_name?: string };
+export type Book = { title: string; title_en?: string; title_fa?: string; slug: string; authors: Author[]; categories: Category[]; language: "fa" | "en" | "ar" | "multi" | "other"; cover_image_url: string; publication_year: number | null; is_readable: boolean; is_downloadable: boolean; description?: string; short_description?: string; publisher?: string; file_format?: string; file_size_bytes?: number | null; license_name?: string; original_title?: string; original_language?: string; edition?: string; isbn10?: string; isbn13?: string; page_count?: number | null; keywords?: string[] };
 export type PaginatedBooks = { count: number; next: string | null; previous: string | null; results: Book[] };
 
 // This module is used by Server Components; browser requests use the same-origin API proxy.
