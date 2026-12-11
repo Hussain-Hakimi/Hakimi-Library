@@ -135,6 +135,14 @@ class Book(TimeStampedModel):
             from apps.ingestion.models import BookFile
             if not hasattr(self, "file") or self.file.status != BookFile.UploadStatus.VERIFIED:
                 raise ValidationError("A book can only be published after its private PDF file is verified.")
+        if self.cover_image_key:
+            from apps.ingestion.models import BookAsset
+            if not self.pk or not self.assets.filter(
+                storage_key=self.cover_image_key,
+                kind=BookAsset.Kind.COVER,
+                status=BookAsset.Status.VERIFIED,
+            ).exists():
+                raise ValidationError("A book cover must be verified in private storage before it can be attached.")
         if (self.is_readable or self.is_downloadable) and not self.is_published:
             raise ValidationError("Reading or downloading cannot be enabled for an unpublished book.")
 
