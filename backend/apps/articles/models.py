@@ -1,9 +1,10 @@
+from uuid import uuid4
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
-from uuid import uuid4
 
 
 class ArticleCategory(models.Model):
@@ -64,6 +65,7 @@ class ArticleMedia(models.Model):
     original_filename = models.CharField(max_length=255)
     content_type = models.CharField(max_length=30)
     size_bytes = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64, blank=True, db_index=True)
     purpose = models.CharField(max_length=12, choices=Purpose.choices)
     verified = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -75,6 +77,22 @@ class ArticleMedia(models.Model):
 
     def __str__(self):
         return self.original_filename
+
+
+class PendingStorageDeletion(models.Model):
+    """Durable outbox entry for an object that must be deleted from Tigris."""
+
+    storage_key = models.CharField(max_length=700, unique=True)
+    attempts = models.PositiveIntegerField(default=0)
+    last_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("created_at",)
+
+    def __str__(self):
+        return self.storage_key
 
 
 class Article(models.Model):
