@@ -10,6 +10,7 @@ urlpatterns = [
     path("admin/book-upload-sessions/<int:pk>/assets/authorize/", views.authorize_book_asset_upload, name="authorize-book-asset-upload"),
     path("admin/book-upload-sessions/<int:pk>/assets/<uuid:public_id>/verify/", views.verify_book_asset_upload, name="verify-book-asset-upload"),
     path("admin/book-upload-sessions/<int:pk>/finalize/", views.finalize_book_upload_session, name="finalize-book-upload-session"),
+    path("admin/books/<int:pk>/metadata/", views.update_unpublished_book_metadata, name="update-unpublished-book-metadata"),
     path("admin/book-assets/<uuid:public_id>/download/", views.admin_book_asset_download, name="admin-book-asset-download"),
     path("books/media/<uuid:public_id>/", views.book_cover_media, name="book-cover-media"),
     path("admin/uploads/authorize/", views.authorize_upload, name="authorize-upload"),
