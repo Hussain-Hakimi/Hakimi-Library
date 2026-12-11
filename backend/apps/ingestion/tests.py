@@ -394,3 +394,109 @@ class SuperAdminPublishingPermissionTests(TestCase):
         self.assertEqual(self.book.published_by, self.super_admin)
         self.assertIsNotNone(self.book.reviewed_at)
         self.assertIsNotNone(self.book.published_at)
+
+
+class BookAssetUploadTests(TestCase):
+    def setUp(self):
+        from .models import BookUploadSession
+        self.admin = User.objects.create_user(
+            username="asset-admin", password="a-secure-password", role=User.Role.ADMIN
+        )
+        self.session = BookUploadSession.objects.create(
+            created_by=self.admin,
+            storage_key="book-staging/assets/book.pdf",
+            original_filename="book.pdf",
+            size_bytes=5,
+            sha256="f" * 64,
+            status=BookUploadSession.Status.VERIFIED,
+            verified_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        self.client.force_login(self.admin)
+
+    def test_cover_upload_is_verified_and_attached_to_finalized_book(self):
+        from .models import BookAsset
+        with patch("apps.ingestion.views.asset_upload_url", return_value="https://storage.example/upload"):
+            ticket = self.client.post(
+                reverse("authorize-book-asset-upload", kwargs={"pk": self.session.pk}),
+                {"kind": "cover", "filename": "cover.png", "content_type": "image/png", "size_bytes": 8},
+                content_type="application/json",
+            )
+        self.assertEqual(ticket.status_code, 201, ticket.content)
+        public_id = ticket.json()["public_id"]
+        with (
+            patch("apps.ingestion.views.head_object", return_value={"ContentType": "image/png", "ContentLength": 8}),
+            patch("apps.ingestion.views.asset_signature", return_value=b"\x89PNG\r\n\x1a\n"),
+            patch("apps.ingestion.views.sha256_object", return_value="a" * 64),
+        ):
+            verified = self.client.post(
+                reverse("verify-book-asset-upload", kwargs={"pk": self.session.pk, "public_id": public_id})
+            )
+        self.assertEqual(verified.status_code, 200, verified.content)
+        self.assertEqual(verified.json()["kind"], BookAsset.Kind.COVER)
+
+        finalized = self.client.post(
+            reverse("finalize-book-upload-session", kwargs={"pk": self.session.pk}),
+        )
+        self.assertEqual(finalized.status_code, 201, finalized.content)
+        book = Book.objects.get(pk=finalized.json()["book_id"])
+        asset = BookAsset.objects.get(public_id=public_id)
+        self.assertEqual(asset.book, book)
+        self.assertIsNone(asset.session)
+        self.assertEqual(book.cover_image_key, asset.storage_key)
+        self.assertEqual(book.cover_image_url, f"/api/books/media/{asset.public_id}/")
+
+    def test_rights_evidence_file_can_support_super_admin_approval(self):
+        from .models import BookAsset
+        with patch("apps.ingestion.views.asset_upload_url", return_value="https://storage.example/upload"):
+            ticket = self.client.post(
+                reverse("authorize-book-asset-upload", kwargs={"pk": self.session.pk}),
+                {"kind": "rights_evidence", "filename": "permission.pdf", "content_type": "application/pdf", "size_bytes": 5},
+                content_type="application/json",
+            )
+        self.assertEqual(ticket.status_code, 201, ticket.content)
+        public_id = ticket.json()["public_id"]
+        with (
+            patch("apps.ingestion.views.head_object", return_value={"ContentType": "application/pdf", "ContentLength": 5}),
+            patch("apps.ingestion.views.asset_signature", return_value=b"%PDF-"),
+            patch("apps.ingestion.views.sha256_object", return_value="b" * 64),
+        ):
+            verified = self.client.post(
+                reverse("verify-book-asset-upload", kwargs={"pk": self.session.pk, "public_id": public_id})
+            )
+        self.assertEqual(verified.status_code, 200, verified.content)
+        finalized = self.client.post(reverse("finalize-book-upload-session", kwargs={"pk": self.session.pk}))
+        self.assertEqual(finalized.status_code, 201, finalized.content)
+        book = Book.objects.get(pk=finalized.json()["book_id"])
+        super_admin = User.objects.create_user(
+            username="asset-super-admin", password="a-secure-password", role=User.Role.SUPER_ADMIN
+        )
+        self.client.force_login(super_admin)
+        review = self.client.patch(
+            reverse("rights-review"),
+            {
+                "book_id": book.pk,
+                "rights_review_status": "approved",
+                "rights_status": "permission_granted",
+                "distribution_permission": "granted",
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(review.status_code, 200, review.content)
+        queue = self.client.get(reverse("rights-review"))
+        self.assertEqual(queue.status_code, 200)
+        self.assertEqual(queue.json(), [])
+
+    def test_asset_upload_rejects_svg_and_oversized_files(self):
+        bad_type = self.client.post(
+            reverse("authorize-book-asset-upload", kwargs={"pk": self.session.pk}),
+            {"kind": "cover", "filename": "cover.svg", "content_type": "image/svg+xml", "size_bytes": 100},
+            content_type="application/json",
+        )
+        too_large = self.client.post(
+            reverse("authorize-book-asset-upload", kwargs={"pk": self.session.pk}),
+            {"kind": "cover", "filename": "cover.png", "content_type": "image/png", "size_bytes": 10 * 1024 * 1024 + 1},
+            content_type="application/json",
+        )
+        self.assertEqual(bad_type.status_code, 400)
+        self.assertEqual(too_large.status_code, 400)
