@@ -40,12 +40,13 @@ class BookDetailSerializer(BookListSerializer):
 
 class AdminBookSerializer(serializers.ModelSerializer):
     authors = AuthorSerializer(many=True)
+    categories = CategorySerializer(many=True)
     has_verified_file = serializers.SerializerMethodField()
 
     class Meta:
         model = Book
         fields = (
-            "id", "title", "title_en", "title_fa", "slug", "authors",
+            "id", "title", "title_en", "title_fa", "slug", "authors", "categories",
             "is_published", "is_readable", "is_downloadable",
             "rights_review_status", "rights_status", "distribution_permission",
             "publication_year", "has_verified_file", "language", "original_title",
