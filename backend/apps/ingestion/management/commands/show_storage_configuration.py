@@ -1,4 +1,3 @@
-# Read-only diagnostic: never print object-storage credential values.
 import re
 from urllib.parse import urlsplit
 
