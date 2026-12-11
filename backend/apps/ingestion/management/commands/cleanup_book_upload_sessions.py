@@ -4,6 +4,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from apps.ingestion.models import BookUploadSession
+from apps.ingestion.storage import asset_key_is_valid
 from apps.ingestion.storage import delete_object
 
 
@@ -28,6 +29,12 @@ class Command(BaseCommand):
                 self.stderr.write(f"Refusing unexpected storage key for session {session.pk}.")
                 continue
             try:
+                for asset in session.assets.all():
+                    if not asset_key_is_valid(asset.storage_key):
+                        errors += 1
+                        self.stderr.write(f"Refusing unexpected asset storage key for session {session.pk}.")
+                        continue
+                    delete_object(asset.storage_key)
                 delete_object(session.storage_key)
             except ClientError as exc:
                 code = exc.response.get("Error", {}).get("Code", "")
