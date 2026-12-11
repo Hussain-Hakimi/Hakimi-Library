@@ -294,11 +294,29 @@ def finalize_book_upload_session(request, pk):
         if session.expires_at <= timezone.now() or session.status != BookUploadSession.Status.VERIFIED:
             return Response({"detail": "Verify the PDF before finishing this book."}, status=409)
         metadata = session.metadata
-        title = str(metadata.get("title", "")).strip()
-        author_names = metadata.get("authors", [])
-        if not title or not author_names or not metadata.get("language"):
+        title = str(metadata.get("title", "")).strip() or str(metadata.get("title_en", "")).strip() or str(metadata.get("title_fa", "")).strip()
+        author_entries = metadata.get("authors", [])
+        if not title or not author_entries or not metadata.get("language"):
             return Response({"detail": "A title, at least one author, and a language are required."}, status=400)
-        base_slug = slugify(title, allow_unicode=True)[:520] or f"book-{uuid4().hex[:12]}"
+        # Older saved sessions stored authors as plain strings. Normalize them
+        # here so an in-progress upload created before this release can finish.
+        normalized_authors = []
+        for entry in author_entries:
+            if isinstance(entry, str):
+                name = entry.strip()
+                normalized = {"name": name, "name_en": "", "name_fa": ""}
+            elif isinstance(entry, dict):
+                name_en = str(entry.get("name_en", "")).strip()
+                name_fa = str(entry.get("name_fa", "")).strip()
+                name = str(entry.get("name", "")).strip() or name_en or name_fa
+                normalized = {"name": name, "name_en": name_en, "name_fa": name_fa}
+            else:
+                return Response({"detail": "Saved author information is invalid. Please review the author fields."}, status=400)
+            if name:
+                normalized_authors.append(normalized)
+        if not normalized_authors:
+            return Response({"detail": "At least one author name is required."}, status=400)
+        base_slug = slugify(metadata.get("title_en") or metadata.get("title_fa") or title, allow_unicode=True)[:520] or f"book-{uuid4().hex[:12]}"
         slug = base_slug
         suffix = 2
         while Book.objects.filter(slug=slug).exists():
@@ -306,12 +324,28 @@ def finalize_book_upload_session(request, pk):
             suffix += 1
         book = Book.objects.create(
             title=title,
+            title_en=str(metadata.get("title_en", "")).strip(),
+            title_fa=str(metadata.get("title_fa", "")).strip(),
+            original_title=str(metadata.get("original_title", "")).strip(),
+            original_language=str(metadata.get("original_language", "")).strip(),
             slug=slug,
             description=metadata.get("description", ""),
+            short_description=metadata.get("short_description", ""),
             language=metadata["language"],
             publication_year=metadata.get("publication_year"),
             publisher=metadata.get("publisher", ""),
+            edition=metadata.get("edition", ""),
+            isbn10=metadata.get("isbn10", ""),
+            isbn13=metadata.get("isbn13", ""),
+            page_count=metadata.get("page_count"),
+            keywords=metadata.get("keywords", []),
             cover_image_url=metadata.get("cover_image_url", ""),
+            source_of_pdf=metadata.get("source_of_pdf", ""),
+            rights_holder=metadata.get("rights_holder", ""),
+            permission_source=metadata.get("permission_source", ""),
+            distribution_permission=metadata.get("distribution_permission", Book.DistributionPermission.UNKNOWN),
+            rights_evidence_url=metadata.get("rights_evidence_url", ""),
+            uploaded_by=request.user,
             file_format="PDF",
             file_size_bytes=session.size_bytes,
             rights_status=Book.RightsStatus.UNKNOWN,
@@ -320,14 +354,32 @@ def finalize_book_upload_session(request, pk):
             is_readable=False,
             is_downloadable=False,
         )
-        for name in author_names:
-            author_slug = slugify(name, allow_unicode=True)[:280] or f"author-{uuid4().hex[:10]}"
-            candidate = author_slug
-            index = 2
-            while Author.objects.filter(slug=candidate).exclude(name=name).exists():
-                candidate = f"{author_slug[:270]}-{index}"
-                index += 1
-            author, _ = Author.objects.get_or_create(name=name, defaults={"slug": candidate})
+        for entry in normalized_authors:
+            name = entry["name"]
+            name_en = entry["name_en"]
+            name_fa = entry["name_fa"]
+            existing = Author.objects.filter(
+                Q(name__iexact=name) | Q(name_en__iexact=name_en) | Q(name_fa__iexact=name_fa)
+            ).exclude(name_en="", name_fa="").first() if (name_en or name_fa) else Author.objects.filter(name__iexact=name).first()
+            if existing:
+                author = existing
+                changed = []
+                if name_en and not author.name_en:
+                    author.name_en = name_en
+                    changed.append("name_en")
+                if name_fa and not author.name_fa:
+                    author.name_fa = name_fa
+                    changed.append("name_fa")
+                if changed:
+                    author.save(update_fields=changed + ["updated_at"])
+            else:
+                author_slug = slugify(name, allow_unicode=True)[:280] or f"author-{uuid4().hex[:10]}"
+                candidate = author_slug
+                index = 2
+                while Author.objects.filter(slug=candidate).exists():
+                    candidate = f"{author_slug[:270]}-{index}"
+                    index += 1
+                author = Author.objects.create(name=name, name_en=name_en, name_fa=name_fa, slug=candidate)
             book.authors.add(author)
         category_ids = metadata.get("category_ids", [])
         if category_ids:
@@ -475,20 +527,94 @@ def create_import_book(request, pk):
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsModeratorOrAdministrator])
+@permission_classes([IsSuperAdministrator])
 def rights_review(request):
     if request.method == "GET":
-        books = Book.objects.filter(rights_review_status=Book.ReviewStatus.PENDING).prefetch_related("authors")
-        return Response([{"id": book.id, "title": book.title, "authors": [author.name for author in book.authors.all()], "rights_status": book.rights_status, "rights_evidence_url": book.rights_evidence_url, "has_verified_file": hasattr(book, "file") and book.file.status == BookFile.UploadStatus.VERIFIED} for book in books])
+        books = Book.objects.filter(
+            rights_review_status__in=[Book.ReviewStatus.PENDING, Book.ReviewStatus.NEEDS_INFORMATION]
+        ).prefetch_related("authors").order_by("created_at")
+        return Response([{
+            "id": book.id,
+            "title": book.title,
+            "title_en": book.title_en,
+            "title_fa": book.title_fa,
+            "authors": [{
+                "name": author.name,
+                "name_en": author.name_en,
+                "name_fa": author.name_fa,
+            } for author in book.authors.all()],
+            "language": book.language,
+            "publication_year": book.publication_year,
+            "publisher": book.publisher,
+            "source_of_pdf": book.source_of_pdf,
+            "rights_holder": book.rights_holder,
+            "rights_status": book.rights_status,
+            "distribution_permission": book.distribution_permission,
+            "permission_source": book.permission_source,
+            "rights_evidence_url": book.rights_evidence_url,
+            "rights_review_notes": book.rights_review_notes,
+            "rights_review_status": book.rights_review_status,
+            "has_verified_file": hasattr(book, "file") and book.file.status == BookFile.UploadStatus.VERIFIED,
+        } for book in books])
+
     book = get_object_or_404(Book, pk=request.data.get("book_id"))
     review_status = request.data.get("rights_review_status")
     rights_status = request.data.get("rights_status")
-    approved_statuses = {Book.RightsStatus.PUBLIC_DOMAIN, Book.RightsStatus.OPEN_ACCESS, Book.RightsStatus.CREATIVE_COMMONS, Book.RightsStatus.PERMISSION_GRANTED}
-    if review_status == Book.ReviewStatus.APPROVED and (rights_status not in approved_statuses or not hasattr(book, "file") or book.file.status != BookFile.UploadStatus.VERIFIED):
-        return Response({"detail": "Approval requires a verified file and a distributable rights status."}, status=400)
+    distribution_permission = request.data.get("distribution_permission")
+    decision_statuses = {
+        Book.ReviewStatus.APPROVED,
+        Book.ReviewStatus.REJECTED,
+        Book.ReviewStatus.NEEDS_INFORMATION,
+    }
+    distributable_statuses = {
+        Book.RightsStatus.PUBLIC_DOMAIN,
+        Book.RightsStatus.OPEN_ACCESS,
+        Book.RightsStatus.CREATIVE_COMMONS,
+        Book.RightsStatus.PERMISSION_GRANTED,
+    }
+    if review_status not in decision_statuses:
+        return Response({"detail": "Choose approve, reject, or needs more information."}, status=400)
+    if rights_status not in {choice[0] for choice in Book.RightsStatus.choices}:
+        return Response({"detail": "Choose a valid copyright status."}, status=400)
+    if distribution_permission not in {choice[0] for choice in Book.DistributionPermission.choices}:
+        return Response({"detail": "Choose a valid distribution-permission status."}, status=400)
+
+    evidence_url = str(request.data.get("rights_evidence_url", book.rights_evidence_url)).strip()
+    permission_source = str(request.data.get("permission_source", book.permission_source)).strip()
+    if evidence_url:
+        try:
+            URLValidator()(evidence_url)
+        except ValidationError:
+            return Response({"detail": "Enter a valid rights-evidence URL."}, status=400)
+    if review_status == Book.ReviewStatus.APPROVED:
+        if rights_status not in distributable_statuses:
+            return Response({"detail": "Restricted or unknown rights cannot be approved for distribution."}, status=400)
+        if not hasattr(book, "file") or book.file.status != BookFile.UploadStatus.VERIFIED:
+            return Response({"detail": "Approval requires a verified private PDF."}, status=400)
+        if distribution_permission not in {
+            Book.DistributionPermission.GRANTED,
+            Book.DistributionPermission.NOT_REQUIRED,
+        }:
+            return Response({"detail": "Approval requires distribution permission to be granted or explicitly not required."}, status=400)
+        if not evidence_url and not permission_source:
+            return Response({"detail": "Provide a rights-evidence URL or describe the legal basis for distribution before approval."}, status=400)
+
     book.rights_review_status = review_status
     book.rights_status = rights_status
-    book.rights_evidence_url = request.data.get("rights_evidence_url", book.rights_evidence_url)
+    book.distribution_permission = distribution_permission
+    book.rights_evidence_url = evidence_url
+    book.permission_source = permission_source
+    book.rights_review_notes = str(request.data.get("rights_review_notes", "")).strip()[:10000]
+    book.reviewed_by = request.user
+    book.reviewed_at = timezone.now()
     book.save()
-    audit(request, "rights_review", book, {"status": review_status, "rights": rights_status})
-    return Response({"id": book.id, "rights_review_status": book.rights_review_status})
+    audit(request, "rights_review", book, {
+        "status": review_status,
+        "rights": rights_status,
+        "distribution_permission": distribution_permission,
+    })
+    return Response({
+        "id": book.id,
+        "rights_review_status": book.rights_review_status,
+        "reviewed_at": book.reviewed_at.isoformat(),
+    })
