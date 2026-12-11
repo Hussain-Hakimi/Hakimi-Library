@@ -253,7 +253,7 @@ export default function UploadManagementPage() {
   async function discardUploadSession() {
     if (!session || !window.confirm(en ? "Clear this upload session from this browser? Its storage object will be removed later by the expiry cleanup." : "این نشست از مرورگر پاک شود؟ فایل ذخیره‌شده بعداً با پاک‌سازی زمان‌دار حذف می‌شود.")) return;
     window.localStorage.removeItem("bargdanesh-book-upload-session");
-    setSession(null); setStep(1); setTitle(""); setAuthors(""); setMessage(en ? "Local session cleared. The server-side session expires automatically." : "نشست محلی پاک شد؛ نشست سرور به‌طور خودکار منقضی می‌شود.");
+    setSession(null); setStep(1); setTitle(""); setTitleFa(""); setAuthors(""); setAuthorsFa(""); setCoverAsset(null); setRightsEvidenceAssets([]); setMessage(en ? "Local session cleared. The server-side session expires automatically." : "نشست محلی پاک شد؛ نشست سرور به‌طور خودکار منقضی می‌شود.");
   }
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
