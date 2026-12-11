@@ -143,9 +143,9 @@ def asset_key_is_valid(key: str) -> bool:
 
 def image_signature_matches(content_type: str, signature: bytes) -> bool:
     if content_type == "image/jpeg":
-        return signature.startswith(b"\\xff\\xd8\\xff")
+        return signature.startswith(b"\xff\xd8\xff")
     if content_type == "image/png":
-        return signature.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        return signature.startswith(b"\x89PNG\r\n\x1a\n")
     if content_type == "image/webp":
         return len(signature) >= 12 and signature.startswith(b"RIFF") and signature[8:12] == b"WEBP"
     return False
