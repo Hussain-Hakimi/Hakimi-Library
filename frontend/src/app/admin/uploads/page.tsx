@@ -3,6 +3,7 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, currentUser } from "@/lib/auth";
+import { suggestBookTitleFromPdfFilename } from "@/lib/book-upload";
 import { useLocale } from "@/i18n/locale-context";
 
 type ImportItem = { id: number; row_number: number; filename: string; status: string; error_message: string; book: number | null };
@@ -31,7 +32,7 @@ export default function UploadManagementPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [title, setTitle] = useState("");
   const [authors, setAuthors] = useState("");
-  const [language, setLanguage] = useState("fa");
+  const [language, setLanguage] = useState("");
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [description, setDescription] = useState("");
   const [publicationYear, setPublicationYear] = useState("");
@@ -71,7 +72,7 @@ export default function UploadManagementPage() {
     const savedAuthors = Array.isArray(meta.authors) ? meta.authors as (string | {name?: string; name_en?: string; name_fa?: string})[] : [];
     setAuthors(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? "" : author) : (author.name_en || "")).join(", "));
     setAuthorsFa(savedAuthors.map(author => typeof author === "string" ? (/[\u0600-\u06FF]/.test(author) ? author : "") : (author.name_fa || "")).join(", "));
-    setLanguage(String(meta.language || "fa"));
+    setLanguage(String(meta.language || ""));
     setCategoryIds(Array.isArray(meta.category_ids) ? (meta.category_ids as number[]) : []);
     setDescription(String(meta.description || ""));
     setPublicationYear(meta.publication_year ? String(meta.publication_year) : "");
@@ -162,8 +163,9 @@ export default function UploadManagementPage() {
         setSession(activeSession);
         setAvailableSessions(current => [activeSession as UploadSession, ...current.filter(item => item.id !== activeSession?.id)]);
         if (!title.trim() && !titleFa.trim()) {
-          const suggested = file.name.replace(/\\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
-          if (/[\u0600-\u06FF]/.test(suggested)) setTitleFa(suggested); else setTitle(suggested);
+          const suggested = suggestBookTitleFromPdfFilename(file.name);
+          if (suggested.titleFa) setTitleFa(suggested.titleFa);
+          else setTitle(suggested.title);
         }
         window.localStorage.setItem("bargdanesh-book-upload-session", String(activeSession.id));
       } else if (activeSession.filename !== file.name || activeSession.size_bytes !== file.size) {
@@ -420,7 +422,7 @@ export default function UploadManagementPage() {
         <label>{en ? "Persian book title" : "عنوان فارسی کتاب"}<input value={titleFa} onChange={event => setTitleFa(event.target.value)} maxLength={500} dir="rtl" /></label>
         <label>{en ? "Author name(s) in English" : "نام نویسنده به انگلیسی"}<input value={authors} onChange={event => setAuthors(event.target.value)} placeholder={en ? "Separate multiple authors with commas" : "نام‌ها را با ویرگول جدا کنید"} /></label>
         <label>{en ? "Author name(s) in Persian" : "نام نویسنده به فارسی"}<input value={authorsFa} onChange={event => setAuthorsFa(event.target.value)} dir="rtl" placeholder="نام نویسنده" /></label>
-        <label>{en ? "Language *" : "زبان *"}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
+        <label>{en ? "Language *" : "زبان *"}<select required value={language} onChange={event => setLanguage(event.target.value)}><option value="">{en ? "Choose one language" : "یک زبان انتخاب کنید"}</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
         <label>{en ? "Categories" : "دسته‌بندی‌ها"}<select multiple value={categoryIds.map(String)} onChange={event => setCategoryIds(Array.from(event.target.selectedOptions, option => Number(option.value)))}>{categories.map(category => <option key={category.id} value={category.id}>{en ? (category.name_en || category.name) : (category.name_fa || category.name)}</option>)}</select></label>
         <label>{en ? "Original title" : "عنوان اصلی"}<input value={originalTitle} onChange={event => setOriginalTitle(event.target.value)} maxLength={500} /></label>
         <label>{en ? "Original language" : "زبان اصلی"}<select value={originalLanguage} onChange={event => setOriginalLanguage(event.target.value)}><option value="">{en ? "Not specified" : "مشخص نشده"}</option><option value="en">English</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
