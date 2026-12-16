@@ -14,7 +14,7 @@ type AdminBook = {
   rights_review_status: string; rights_status: string; distribution_permission: string;
   language: string; original_title: string; original_language: string;
   publication_year: number | null; edition: string; short_description: string; description: string;
-  has_verified_file: boolean;
+  has_verified_file: boolean; reader_count: number; save_count: number;
 };
 
 export default function ManageBooksPage() {
@@ -113,11 +113,11 @@ export default function ManageBooksPage() {
       <span>{filtered.length} / {books.length}</span>
     </div>
     <div className="admin-table">
-      <table><thead><tr><th>{en ? "Book" : "کتاب"}</th><th>{en ? "Categories" : "دسته‌بندی‌ها"}</th><th>{en ? "Rights review" : "بررسی حقوق"}</th><th>{en ? "Publication" : "انتشار"}</th><th>{en ? "Actions" : "عملیات"}</th></tr></thead>
+      <table><thead><tr><th>{en ? "Book" : "کتاب"}</th><th>{en ? "Categories" : "دسته‌بندی‌ها"}</th><th>{en ? "Readers" : "خوانندگان"}</th><th>{en ? "Saves" : "ذخیره‌ها"}</th><th>{en ? "Rights review" : "بررسی حقوق"}</th><th>{en ? "Publication" : "انتشار"}</th><th>{en ? "Actions" : "عملیات"}</th></tr></thead>
         <tbody>{filtered.map(book => <tr key={book.id}>
           <td><strong>{en ? (book.title_en || book.title) : (book.title_fa || book.title)}</strong><small>{book.authors.map(a => en ? (a.name_en || a.name) : (a.name_fa || a.name)).join(", ")}</small><small>{book.slug}</small></td>
           <td>{book.categories.map(c => en ? (c.name_en || c.name) : (c.name_fa || c.name)).join(", ") || "—"}</td>
-          <td>{book.rights_review_status}</td><td>{book.is_published ? (en ? "Published" : "منتشرشده") : (en ? "Unpublished" : "منتشرنشده")}</td>
+          <td>{book.reader_count}</td><td>{book.save_count}</td><td>{book.rights_review_status}</td><td>{book.is_published ? (en ? "Published" : "منتشرشده") : (en ? "Unpublished" : "منتشرنشده")}</td>
           <td><div className="admin-category-actions">
             <button type="button" disabled={busy || book.is_published} onClick={() => setEditing(book)}>{en ? "Edit details" : "ویرایش اطلاعات"}</button>
             <button type="button" disabled={busy} onClick={() => void changePublication(book, !book.is_published)}>{book.is_published ? (en ? "Unpublish" : "لغو انتشار") : (en ? "Publish" : "انتشار")}</button>
