@@ -72,6 +72,7 @@ export default function ArticleManagementPage() {
       cover_media_id: null,
       author: "",
       category: categories[0] ?? { name: "", slug: "", description: "" },
+      categories: categories[0] ? [categories[0]] : [],
       tags: [],
       language: "fa",
       status: "draft",
@@ -119,6 +120,7 @@ export default function ArticleManagementPage() {
       excerpt: article.excerpt,
       content,
       category: categories.find((item) => item.slug === article.category.slug)?.id,
+      category_ids: (article.categories?.length ? article.categories : [article.category]).map((item) => categories.find((candidate) => candidate.slug === item.slug)?.id).filter((id): id is number => typeof id === "number"),
       language: article.language,
       featured: article.featured,
       seo_title: article.seo_title || "",
@@ -388,19 +390,17 @@ export default function ArticleManagementPage() {
                   <option value="en">{t("انگلیسی", "English")}</option>
                 </select>
               </label>
-              <label>{t("دسته‌بندی", "Category")}
-                <select
-                  value={article.category.slug}
-                  required
-                  onChange={(event) => setArticle({
-                    ...article,
-                    category: categories.find((category) => category.slug === event.target.value) ?? article.category,
-                  })}
-                >
-                  <option value="">{t("انتخاب دسته‌بندی", "Select category")}</option>
-                  {categories.map((category) => <option key={category.slug} value={category.slug}>{categoryLabel(category, en ? "en" : "fa")}</option>)}
-                </select>
-              </label>
+              <fieldset className="article-category-picker">
+                <legend>{t("دسته‌بندی‌ها (انتخاب چندگانه)", "Categories (select multiple)")}</legend>
+                {categories.map((category) => {
+                  const selected = (article.categories?.length ? article.categories : [article.category]).some((item) => item.slug === category.slug);
+                  return <label key={category.slug}><input type="checkbox" checked={selected} onChange={(event) => {
+                    const current = article.categories?.length ? article.categories : [article.category];
+                    const next = event.target.checked ? [...current.filter((item) => item.slug !== category.slug), category] : current.filter((item) => item.slug !== category.slug);
+                    setArticle({ ...article, categories: next, category: next[0] ?? article.category });
+                  }} />{categoryLabel(category, en ? "en" : "fa")}</label>;
+                })}
+              </fieldset>
             </div>
             <label>{t("برچسب‌ها، جداشده با ویرگول", "Tags, separated by commas")}
               <input value={tagNames} onChange={(event) => setTagNames(event.target.value)} />
