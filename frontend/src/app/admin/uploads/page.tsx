@@ -238,7 +238,7 @@ export default function UploadManagementPage() {
       const result = await api<{ book_id: number }> (`/admin/book-upload-sessions/${session.id}/finalize/`, { method: "POST" });
       window.localStorage.removeItem("bargdanesh-book-upload-session");
       setAvailableSessions(current => current.filter(item => item.id !== session.id));
- `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
+      setSession(null); setStep(1); setTitle(""); setTitleFa(""); setAuthors(""); setAuthorsFa(""); setLanguage(""); setOriginalTitle(""); setOriginalLanguage(""); setPublicationYear(""); setEdition(""); setShortDescription(""); setCoverAsset(null); setFieldErrors({}); setErrorSolution(""); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
       if (role === "super_admin") {
         try {
           const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
