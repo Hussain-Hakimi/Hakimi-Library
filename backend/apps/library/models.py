@@ -36,3 +36,14 @@ class ReadingHistory(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=("user", "book"), name="unique_user_book_history")]
         ordering = ("-last_opened_at",)
+
+
+class BookDownload(models.Model):
+    """A successful issuance of a short-lived, authorized PDF download URL."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="book_downloads")
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="download_events")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=("book", "-created_at"), name="book_download_date_idx")]
