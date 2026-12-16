@@ -25,6 +25,7 @@ def admin_books(request):
             Book.objects.all().annotate(
                 reader_count=Count("reading_history", distinct=True),
                 save_count=Count("favorited_by", distinct=True),
+                download_count=Count("download_events", distinct=True),
             ).prefetch_related("authors", "categories")[:100],
             many=True,
         ).data)
