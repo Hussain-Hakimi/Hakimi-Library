@@ -850,3 +850,47 @@ html[dir="ltr"] body { font-family: var(--font-body), Arial, sans-serif; }
   .admin-category-options { grid-template-columns: 1fr; }
   .admin-page .account-panel { grid-template-columns: 1fr; }
 }
+
+
+/* Mobile ergonomics for article and category administration screens */
+.article-editor-form label,
+.category-editor form label,
+.admin-category-form label { display: grid; min-width: 0; gap: .45rem; }
+.article-editor-form input:not([type="checkbox"]):not([type="file"]),
+.article-editor-form select,
+.article-editor-form textarea,
+.category-editor input,
+.admin-category-form input,
+.admin-category-form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: .7rem .8rem;
+  font: inherit;
+  font-size: 16px;
+}
+.article-editor-form textarea,
+.admin-category-form textarea { min-height: 120px; }
+.article-admin-list > button { min-height: 48px; }
+.editor-toolbar button,
+.editor-section-title button,
+.editor-file-button { min-height: 42px; border-radius: 8px; }
+.article-admin-layout,
+.article-editor-form,
+.category-editor { min-width: 0; }
+@media (max-width: 760px) {
+  .article-admin-list,
+  .article-editor-form,
+  .category-editor { padding: 1rem; }
+  .article-editor-heading,
+  .editor-section-title { align-items: flex-start; flex-wrap: wrap; }
+  .article-form-actions { display: grid; grid-template-columns: 1fr; }
+  .article-form-actions > * { width: 100%; min-height: 46px; }
+  .editor-toolbar { gap: .35rem; }
+  .editor-toolbar button { flex: 1 1 auto; }
+  .editor-content { min-height: 240px; padding: .75rem; }
+}
