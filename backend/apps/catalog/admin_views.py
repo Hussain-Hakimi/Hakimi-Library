@@ -21,14 +21,16 @@ def admin_dashboard(request):
 @permission_classes([IsAdministrator])
 def admin_books(request):
     if request.method == "GET":
-        return Response(AdminBookSerializer(
-            Book.objects.all().annotate(
-                reader_count=Count("reading_history", distinct=True),
-                save_count=Count("favorited_by", distinct=True),
-                download_count=Count("download_events", distinct=True),
-            ).prefetch_related("authors", "categories")[:100],
-            many=True,
-        ).data)
+        books = Book.objects.all().annotate(
+            reader_count=Count("reading_history", distinct=True),
+            save_count=Count("favorited_by", distinct=True),
+            download_count=Count("download_events", distinct=True),
+        ).prefetch_related("authors", "categories")
+        # Preserve the existing lightweight default response for legacy screens;
+        # the dedicated management page explicitly requests the full catalog.
+        if request.query_params.get("all") == "true":
+            return Response(AdminBookSerializer(books, many=True).data)
+        return Response(AdminBookSerializer(books[:100], many=True).data)
 
     book = get_object_or_404(Book, pk=request.data.get("id"))
     allowed = {"is_published", "is_readable", "is_downloadable"}
