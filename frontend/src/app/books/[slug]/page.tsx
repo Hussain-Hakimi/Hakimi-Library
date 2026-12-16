@@ -5,6 +5,7 @@ import { getBook } from "@/lib/catalog";
 import Link from "next/link";
 import { FavoriteButton } from "@/components/library-actions";
 import { Reviews } from "@/components/community/reviews";
+import { BookDownloadButton } from "@/components/book-download-button";
 
 export const dynamic = "force-dynamic";
 export default async function BookDetailPage({ params }: Readonly<{ params: Promise<{ slug: string }> }>) {
@@ -35,6 +36,7 @@ export default async function BookDetailPage({ params }: Readonly<{ params: Prom
           {book.license_name && <div><dt>{en ? "License" : "مجوز"}</dt><dd>{book.license_name}</dd></div>}
         </dl>
         {book.is_readable ? <Link className="button primary" href={`/read/${book.slug}`}>{en ? "Read book" : "خواندن کتاب"}</Link> : <p className="access-note">{en ? "This work is currently available for catalog information only." : "این اثر در حال حاضر تنها برای مشاهدهٔ اطلاعات کتابخانه‌ای در دسترس است."}</p>}
+        {book.is_downloadable && <BookDownloadButton slug={book.slug} />}
         <FavoriteButton slug={book.slug} />
       </div>
     </article>
