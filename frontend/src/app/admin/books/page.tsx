@@ -15,7 +15,7 @@ type AdminBook = {
   language: string; original_title: string; original_language: string;
   publication_year: number | null; edition: string; short_description: string; description: string;
   publisher?: string; isbn10?: string; isbn13?: string; page_count?: number | null;
-  has_verified_file: boolean; reader_count: number; save_count: number; download_count: number;
+  has_verified_file: boolean; download_count: number;
 };
 
 export default function ManageBooksPage() {
@@ -117,13 +117,13 @@ export default function ManageBooksPage() {
       </select>
       <span>{filtered.length} / {books.length}</span>
     </div>
-    <p className="admin-intro">{en ? "Readers = distinct accounts with a reading history; saves = current bookmarks; downloads = successfully issued private PDF download links (not a claim that the file transfer completed)." : "خوانندگان = حساب‌های دارای سابقه مطالعه؛ ذخیره‌ها = نشانک‌های فعلی؛ دانلودها = لینک‌های خصوصی PDF که با موفقیت صادر شده‌اند (نه تأیید تکمیل انتقال فایل)."}</p>
+    <p className="admin-intro">{en ? "Downloads count successfully issued private PDF links; they do not prove that the file transfer completed." : "تعداد دانلودها، لینک‌های خصوصی PDF صادرشده با موفقیت را نشان می‌دهد و به‌معنای تأیید تکمیل انتقال فایل نیست."}</p>
     <div className="admin-table">
-      <table><thead><tr><th>{en ? "Book" : "کتاب"}</th><th>{en ? "Categories" : "دسته‌بندی‌ها"}</th><th>{en ? "Readers" : "خوانندگان"}</th><th>{en ? "Saves" : "ذخیره‌ها"}</th><th>{en ? "Download links" : "لینک‌های دانلود"}</th><th>{en ? "Rights review" : "بررسی حقوق"}</th><th>{en ? "Publication" : "انتشار"}</th><th>{en ? "Actions" : "عملیات"}</th></tr></thead>
+      <table><thead><tr><th>{en ? "Book" : "کتاب"}</th><th>{en ? "Categories" : "دسته‌بندی‌ها"}</th><th>{en ? "Download links" : "لینک‌های دانلود"}</th><th>{en ? "Rights review" : "بررسی حقوق"}</th><th>{en ? "Publication" : "انتشار"}</th><th>{en ? "Actions" : "عملیات"}</th></tr></thead>
         <tbody>{filtered.map(book => <tr key={book.id}>
           <td><strong>{en ? (book.title_en || book.title) : (book.title_fa || book.title)}</strong><small>{book.authors.map(a => en ? (a.name_en || a.name) : (a.name_fa || a.name)).join(", ")}</small><small>{book.slug}</small></td>
           <td>{book.categories.map(c => en ? (c.name_en || c.name) : (c.name_fa || c.name)).join(", ") || "—"}</td>
-          <td>{book.reader_count}</td><td>{book.save_count}</td><td>{book.download_count}</td><td>{book.rights_review_status}</td><td>{book.is_published ? (en ? "Published" : "منتشرشده") : (en ? "Unpublished" : "منتشرنشده")}</td>
+          <td>{book.download_count}</td><td>{book.rights_review_status}</td><td>{book.is_published ? (en ? "Published" : "منتشرشده") : (en ? "Unpublished" : "منتشرنشده")}</td>
           <td><div className="admin-category-actions">
             <button type="button" disabled={busy || (book.is_published && role !== "super_admin")} onClick={() => setEditing(book)}>{en ? "Edit details" : "ویرایش اطلاعات"}</button>
             <button type="button" disabled={busy} onClick={() => void changePublication(book, !book.is_published)}>{book.is_published ? (en ? "Unpublish" : "لغو انتشار") : (en ? "Publish" : "انتشار")}</button>
