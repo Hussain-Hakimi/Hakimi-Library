@@ -60,7 +60,6 @@ export default function UploadManagementPage() {
     setSession(saved);
     setStep(saved.status === "verified" ? 2 : 1);
     setCoverAsset((saved.assets || []).find(asset => asset.kind === "cover" && asset.status === "verified") || null);
-    setRightsEvidenceAssets((saved.assets || []).filter(asset => asset.kind === "rights_evidence" && asset.status === "verified"));
     const meta = saved.metadata || {};
     const legacyTitle = String(meta.title || "");
     const legacyTitleIsPersian = /[\u0600-\u06FF]/.test(legacyTitle);
@@ -168,7 +167,7 @@ export default function UploadManagementPage() {
       setAvailableSessions(current => current.map(item => item.id === verified.id ? verified : item));
       setMessage(en ? "PDF uploaded and integrity-checked successfully." : "فایل PDF با موفقیت بارگذاری و بررسی صحت شد.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : (en ? "Upload failed." : "بارگذاری ناموفق بود."));
+      reportError(error, en ? "Upload failed." : "بارگذاری ناموفق بود.");
     } finally { setUploading(false); }
   }
 
@@ -190,13 +189,14 @@ export default function UploadManagementPage() {
       setAvailableSessions(current => current.map(item => item.id === session.id ? { ...item, assets: [...(item.assets || []), verified] } : item));
       setCoverAsset(verified);
       setMessage(en ? file.name + " uploaded and verified." : file.name + " بارگذاری و تأیید شد.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Book asset upload failed." : "بارگذاری فایل جانبی انجام نشد.")); }
+    } catch (error) { reportError(error, en ? "Book asset upload failed." : "بارگذاری فایل جانبی انجام نشد."); }
     finally { setAssetUploading(false); }
   }
 
   async function saveBookDraft() {
     if (!session) return;
     setSaving(true);
+    setFieldErrors({}); setErrorSolution("");
     try {
       const result = await api<{ session: UploadSession }>(`/admin/book-upload-sessions/${session.id}/metadata/`, {
         method: "PATCH",
