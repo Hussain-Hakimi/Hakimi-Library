@@ -203,6 +203,15 @@ class PdfFirstBookPublishingTests(TestCase):
         self.assertEqual(attached_file.storage_key, session.storage_key)
         self.assertEqual(attached_file.sha256, "a" * 64)
         self.assertEqual(Book.objects.count(), 1)
+        super_admin = User.objects.create_user(
+            username="book-review-super-admin",
+            password="a-secure-password",
+            role=User.Role.SUPER_ADMIN,
+        )
+        self.client.force_login(super_admin)
+        review_queue = self.client.get(reverse("rights-review"))
+        self.assertEqual(review_queue.status_code, 200)
+        self.assertEqual([item["id"] for item in review_queue.json()], [book.pk])
 
     def test_finalization_requires_verified_pdf(self):
         from .models import BookUploadSession
