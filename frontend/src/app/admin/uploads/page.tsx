@@ -269,13 +269,13 @@ export default function UploadManagementPage() {
       const result = await api<Import>("/admin/imports/csv/", { method: "POST", body: JSON.stringify({ filename: file.name, csv: await file.text() }) });
       setBatch(result);
       setMessage(en ? "CSV validated. Convert ready rows into book records." : "فایل CSV بررسی شد. ردیف‌های آماده را به کتاب تبدیل کنید.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "CSV import failed." : "ورود CSV انجام نشد.")); }
+    } catch (error) { reportError(error, en ? "CSV import failed." : "ورود CSV انجام نشد."); }
   }
   async function createBook(item: ImportItem) {
     try {
       const result = await api<{ book_id: number }>(`/admin/imports/items/${item.id}/book/`, { method: "POST" });
       setBatch(current => current && ({ ...current, items: current.items.map(row => row.id === item.id ? { ...row, book: result.book_id, status: "pending" } : row) }));
-    } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Could not create book." : "ساخت کتاب انجام نشد.")); }
+    } catch (error) { reportError(error, en ? "Could not create book." : "ساخت کتاب انجام نشد."); }
   }
   async function uploadPdf(event: ChangeEvent<HTMLInputElement>, item: ImportItem) {
     const file = event.target.files?.[0]; if (!file || !item.book) return;
@@ -285,7 +285,7 @@ export default function UploadManagementPage() {
       if (!response.ok) throw new Error(en ? "Direct upload to private storage failed." : "بارگذاری مستقیم در فضای خصوصی ناموفق بود.");
       await api(`/admin/uploads/${ticket.file.id}/verify/`, { method: "POST" });
       setMessage(en ? `${file.name} was verified successfully.` : `${file.name} با موفقیت اعتبارسنجی شد.`);
-    } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Upload failed." : "بارگذاری انجام نشد.")); }
+    } catch (error) { reportError(error, en ? "Upload failed." : "بارگذاری انجام نشد."); }
   }
   async function approve(event: FormEvent<HTMLFormElement>, book: RightsBook) {
     event.preventDefault();
@@ -305,7 +305,7 @@ export default function UploadManagementPage() {
       const updatedBooks = await api<AdminBook[]>("/admin/books/");
       setPublishQueue(updatedBooks);
       setMessage(en ? "Rights decision saved." : "تصمیم حقوقی ثبت شد.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : (en ? "Could not save the decision." : "تصمیم ثبت نشد.")); }
+    } catch (error) { reportError(error, en ? "Could not save the decision." : "تصمیم ثبت نشد."); }
   }
 
   async function publishBook(book: AdminBook) {
@@ -317,7 +317,7 @@ export default function UploadManagementPage() {
       setPublishQueue(current => current.map(item => item.id === book.id ? { ...item, is_published: true, is_readable: true } : item));
       setMessage(en ? "Book published and made readable." : "کتاب منتشر شد و امکان خواندن فعال گردید.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : (en ? "Could not publish this book." : "انتشار کتاب انجام نشد."));
+      reportError(error, en ? "Could not publish this book." : "انتشار کتاب انجام نشد.");
     }
   }
 
@@ -358,7 +358,7 @@ export default function UploadManagementPage() {
       setEditingBookId(null);
       setMessage(en ? "Book details updated and resubmitted for rights review." : "اطلاعات کتاب به‌روزرسانی و برای بررسی حقوق دوباره ارسال شد.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : (en ? "Could not update book details." : "به‌روزرسانی اطلاعات کتاب انجام نشد."));
+      reportError(error, en ? "Could not update book details." : "به‌روزرسانی اطلاعات کتاب انجام نشد.");
     }
   }
 
