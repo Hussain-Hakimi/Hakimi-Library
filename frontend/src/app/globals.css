@@ -896,3 +896,13 @@ html[dir="ltr"] body { font-family: var(--font-body), Arial, sans-serif; }
   .editor-toolbar button { flex: 1 1 auto; }
   .editor-content { min-height: 240px; padding: .75rem; }
 }
+
+.upload-panel .admin-category-options input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+  accent-color: var(--leaf);
+}
+.rights-card label { display: grid; min-width: 0; gap: .4rem; color: var(--muted); font-size: .85rem; font-weight: 650; }
