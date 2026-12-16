@@ -19,6 +19,7 @@ class ArticleCategorySerializer(serializers.ModelSerializer):
 class ArticleListSerializer(serializers.ModelSerializer):
     author = serializers.CharField(source="author.get_full_name", read_only=True)
     category = ArticleCategorySerializer(read_only=True)
+    categories = ArticleCategorySerializer(many=True, read_only=True)
     tags = ArticleTagSerializer(many=True, read_only=True)
 
     class Meta:
@@ -31,6 +32,7 @@ class ArticleListSerializer(serializers.ModelSerializer):
             "cover_image_url",
             "author",
             "category",
+            "categories",
             "tags",
             "language",
             "status",
