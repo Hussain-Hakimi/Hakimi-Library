@@ -921,3 +921,12 @@ html[dir="ltr"] body { font-family: var(--font-body), Arial, sans-serif; }
 .reader-fullscreen .reader-toolbar { flex: 0 0 auto; justify-content: center; }
 .reader-fullscreen iframe { flex: 1 1 auto; width: 100%; height: auto; min-height: 0; }
 @media (max-width: 600px) { .reader-toolbar { gap: .45rem; padding: .55rem; }.reader-toolbar button { min-height: 2.6rem; padding: .45rem .6rem; font-size: .78rem; }.reader-fullscreen .reader-toolbar { justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; }.reader-fullscreen iframe { min-height: 65dvh; } }
+
+/* Multi-category article editor and book download controls. */
+.article-category-picker { display: flex; flex-wrap: wrap; gap: .55rem 1rem; min-width: 0; border: 1px solid var(--line); border-radius: .7rem; padding: .9rem 1rem; background: color-mix(in srgb, var(--paper) 88%, transparent); }
+.article-category-picker legend { padding-inline: .35rem; font-weight: 700; }
+.article-category-picker label { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.6rem; }
+.article-category-picker input { width: 1.1rem; height: 1.1rem; accent-color: var(--deep); }
+.book-download-action { margin-block: .75rem; }
+.reader-fullscreen .reader-toolbar button { min-height: 2.65rem; }
+@media (max-width: 600px) { .book-category-picker, .article-category-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }.book-category-picker label, .article-category-picker label { overflow-wrap: anywhere; align-items: flex-start; }.reader-fullscreen { padding: max(.35rem, env(safe-area-inset-top)) max(.35rem, env(safe-area-inset-right)) max(.35rem, env(safe-area-inset-bottom)) max(.35rem, env(safe-area-inset-left)); } }
