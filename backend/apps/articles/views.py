@@ -232,8 +232,9 @@ def article_category_list(request):
     categories = (
         ArticleCategory.objects.annotate(
             article_count=Count(
-                "articles",
-                filter=Q(articles__status=Article.Status.PUBLISHED),
+                "categorized_articles",
+                filter=Q(categorized_articles__status=Article.Status.PUBLISHED),
+                distinct=True,
             )
         )
     )
