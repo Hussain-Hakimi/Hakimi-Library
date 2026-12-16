@@ -116,11 +116,14 @@ class Article(models.Model):
         on_delete=models.PROTECT,
         related_name="articles",
     )
+    # Keep the original primary category FK for backward compatibility while
+    # supporting multiple categories through the additive M2M relationship.
     category = models.ForeignKey(
         ArticleCategory,
         on_delete=models.PROTECT,
         related_name="articles",
     )
+    categories = models.ManyToManyField(ArticleCategory, related_name="categorized_articles", blank=True)
     tags = models.ManyToManyField(ArticleTag, related_name="articles", blank=True)
     language = models.CharField(
         max_length=12,
