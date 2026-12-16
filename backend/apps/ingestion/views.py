@@ -41,6 +41,13 @@ from .storage import (
 
 MAX_FILE_BYTES = 100 * 1024 * 1024
 
+
+def _field_error(field, detail, solution):
+    return Response(
+        {"detail": detail, "field_errors": {field: [detail]}, "solution": solution},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
 def _valid_isbn10(value):
     if len(value) != 10 or not (value[:9].isdigit() and (value[-1].isdigit() or value[-1] == "X")):
         return False
@@ -222,7 +229,7 @@ def save_book_upload_metadata(request, pk):
     title_fa = str(metadata.get("title_fa", "")).strip()
     title = str(metadata.get("title", "")).strip() or title_en or title_fa
     if not title or len(title) > 500 or len(title_en) > 500 or len(title_fa) > 500:
-        return Response({"detail": "Enter at least one book title (English or Persian), up to 500 characters."}, status=400)
+        return _field_error("title_en", "Enter at least one book title (English or Persian), up to 500 characters.", "Complete the English or Persian title field; each title must be 500 characters or fewer.")
     metadata.update({"title": title, "title_en": title_en, "title_fa": title_fa})
 
     # Accept legacy string author lists and the new bilingual author objects.
@@ -230,9 +237,9 @@ def save_book_upload_metadata(request, pk):
     authors_en = metadata.get("authors_en", [])
     authors_fa = metadata.get("authors_fa", [])
     if not isinstance(raw_authors, list) or not isinstance(authors_en, list) or not isinstance(authors_fa, list):
-        return Response({"detail": "Authors must be supplied as lists."}, status=400)
+        return _field_error("authors_en", "Author names must be supplied as text lists.", "Enter at least one author name in English or Persian.")
     if any(not isinstance(value, str) for value in authors_en + authors_fa):
-        return Response({"detail": "Author names must be text."}, status=400)
+        return _field_error("authors_en", "Author names must be text.", "Enter author names as text separated by commas.")
     author_entries = []
     count = max(len(raw_authors), len(authors_en), len(authors_fa))
     for index in range(count):
@@ -246,24 +253,24 @@ def save_book_upload_metadata(request, pk):
             name_en = authors_en[index].strip() if index < len(authors_en) else ""
             name_fa = authors_fa[index].strip() if index < len(authors_fa) else ""
         else:
-            return Response({"detail": "Each author must be a name or a bilingual author object."}, status=400)
+            return _field_error("authors_en", "Each author must be a valid name.", "Enter author names as plain text separated by commas.")
         canonical = legacy_name or name_en or name_fa
         if not canonical:
             continue
         if max(len(canonical), len(name_en), len(name_fa)) > 255:
-            return Response({"detail": "Each author name must be 255 characters or fewer."}, status=400)
+            return _field_error("authors_en", "Each author name must be 255 characters or fewer.", "Shorten each author name to 255 characters or fewer.")
         author_entries.append({"name": canonical, "name_en": name_en, "name_fa": name_fa})
     if not author_entries or len(author_entries) > 20:
-        return Response({"detail": "Add between 1 and 20 authors."}, status=400)
+        return _field_error("authors_en", "Add between 1 and 20 authors.", "Enter at least one author and no more than 20 authors.")
     metadata["authors"] = author_entries
     metadata.pop("authors_en", None)
     metadata.pop("authors_fa", None)
 
     if metadata.get("language") not in {choice[0] for choice in Book.Language.choices}:
-        return Response({"detail": "Choose a valid book language."}, status=400)
+        return _field_error("language", "Choose a valid book language.", "Select one language from the Book language list.")
     original_language = str(metadata.get("original_language", "")).strip()
     if original_language and original_language not in {choice[0] for choice in Book.Language.choices}:
-        return Response({"detail": "Choose a valid original language."}, status=400)
+        return _field_error("original_language", "Choose a valid original language.", "Select a listed language or choose Not specified.")
     metadata["original_language"] = original_language
 
     try:
@@ -282,7 +289,7 @@ def save_book_upload_metadata(request, pk):
         if Category.objects.filter(pk__in=metadata["category_ids"]).count() != len(set(metadata["category_ids"])):
             raise ValueError
     except (TypeError, ValueError):
-        return Response({"detail": "Check the publication year, page count, and selected categories."}, status=400)
+        return _field_error("publication_year", "Check the publication year and numeric metadata.", "Enter a valid publication year and remove invalid numeric values.")
 
     metadata["isbn10"] = str(metadata.get("isbn10", "")).replace("-", "").replace(" ", "").upper()
     metadata["isbn13"] = str(metadata.get("isbn13", "")).replace("-", "").replace(" ", "")
@@ -314,13 +321,13 @@ def save_book_upload_metadata(request, pk):
         try:
             URLValidator()(metadata["cover_image_url"])
         except ValidationError:
-            return Response({"detail": "Enter a valid cover image URL."}, status=400)
+            return _field_error("cover_image_url", "Enter a valid cover image URL.", "Use a complete http:// or https:// image URL, or leave it blank.")
     metadata["rights_evidence_url"] = str(metadata.get("rights_evidence_url", "")).strip()
     if metadata["rights_evidence_url"]:
         try:
             URLValidator()(metadata["rights_evidence_url"])
         except ValidationError:
-            return Response({"detail": "Enter a valid rights-evidence URL."}, status=400)
+            return _field_error("rights_evidence_url", "Enter a valid rights-evidence URL.", "Use the complete source URL beginning with https://, or leave it blank until rights review.")
 
     session.metadata = metadata
     session.save(update_fields=["metadata", "updated_at"])
@@ -679,7 +686,7 @@ def finalize_book_upload_session(request, pk):
         title = str(metadata.get("title", "")).strip() or str(metadata.get("title_en", "")).strip() or str(metadata.get("title_fa", "")).strip()
         author_entries = metadata.get("authors", [])
         if not title or not author_entries or not metadata.get("language"):
-            return Response({"detail": "A title, at least one author, and a language are required."}, status=400)
+            return Response({"detail": "A title, at least one author, and a language are required.", "field_errors": {"title_en": ["A book title is required."], "authors_en": ["At least one author is required."], "language": ["Choose a book language."]}, "solution": "Return to book details and complete the highlighted title, author, and language fields."}, status=400)
         # Older saved sessions stored authors as plain strings. Normalize them
         # here so an in-progress upload created before this release can finish.
         normalized_authors = []
@@ -697,7 +704,7 @@ def finalize_book_upload_session(request, pk):
             if name:
                 normalized_authors.append(normalized)
         if not normalized_authors:
-            return Response({"detail": "At least one author name is required."}, status=400)
+            return _field_error("authors_en", "At least one author name is required.", "Enter an author name in English or Persian before finishing.")
         base_slug = slugify(metadata.get("title_en") or metadata.get("title_fa") or title, allow_unicode=True)[:520] or f"book-{uuid4().hex[:12]}"
         slug = base_slug
         suffix = 2
@@ -996,7 +1003,13 @@ def rights_review(request):
         try:
             URLValidator()(evidence_url)
         except ValidationError:
-            return Response({"detail": "Enter a valid rights-evidence URL."}, status=400)
+            return _field_error("rights_evidence_url", "Enter a valid rights-evidence URL.", "Paste the complete source address beginning with https://, or correct the URL before saving the review.")
+        if Book.objects.filter(rights_evidence_url__iexact=evidence_url).exclude(pk=book.pk).exists():
+            return _field_error(
+                "rights_evidence_url",
+                "This rights-evidence URL is already registered on another book.",
+                "Check that you selected the correct book-specific evidence page. If the source is intentionally shared, attach a separate evidence file or a page that clearly identifies this book.",
+            )
     if review_status == Book.ReviewStatus.APPROVED:
         if rights_status not in distributable_statuses:
             return Response({"detail": "Restricted or unknown rights cannot be approved for distribution."}, status=400)

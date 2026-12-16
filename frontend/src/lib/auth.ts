@@ -25,15 +25,21 @@ type CsrfResponse = { csrfToken?: string };
 type ApiErrorResponse = {
   detail?: string;
   non_field_errors?: string[];
+  field_errors?: Record<string, string | string[]>;
+  solution?: string;
 };
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly fieldErrors: Record<string, string[]>;
+  readonly solution: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, fieldErrors: Record<string, string[]> = {}, solution = "") {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.fieldErrors = fieldErrors;
+    this.solution = solution;
   }
 }
 
@@ -101,13 +107,23 @@ export async function api<T>(
     const body = (await response.json().catch(() => null)) as
       | ApiErrorResponse
       | null;
+    const fieldErrors = Object.fromEntries(
+      Object.entries(body?.field_errors || {}).map(([field, value]) => [
+        field,
+        Array.isArray(value) ? value.map(String) : [String(value)],
+      ]),
+    );
+    const solution = body?.solution || (response.status === 401 || response.status === 403
+      ? (isEnglishInterface() ? "Sign in again with an account that has the required administrator permission." : "دوباره با حسابی وارد شوید که دسترسی مدیریتی لازم را دارد.")
+      : response.status === 409
+        ? (isEnglishInterface() ? "Refresh the page and check whether this upload or record has already been completed." : "صفحه را تازه‌سازی کنید و بررسی کنید که آیا این بارگذاری یا ثبت قبلاً تکمیل شده است.")
+        : response.status >= 500
+          ? (isEnglishInterface() ? "The server could not complete the request. Wait briefly and retry; if it repeats, contact support with the time of the error." : "سرور نتوانست درخواست را تکمیل کند. کمی صبر کنید و دوباره تلاش کنید؛ اگر تکرار شد زمان خطا را به پشتیبانی بدهید.")
+          : (isEnglishInterface() ? "Correct the highlighted field(s) and try again." : "فیلدهای مشخص‌شده را اصلاح کنید و دوباره تلاش کنید."));
     throw new ApiError(
-      body?.detail ||
-        body?.non_field_errors?.[0] ||
-        (isEnglishInterface()
-          ? "The request failed. Please try again."
-          : "درخواست انجام نشد. دوباره تلاش کنید."),
-      response.status,
+      body?.detail || body?.non_field_errors?.[0] ||
+        (isEnglishInterface() ? "The request failed. Check the details below." : "درخواست انجام نشد؛ جزئیات را بررسی کنید."),
+      response.status, fieldErrors, solution,
     );
   }
 
