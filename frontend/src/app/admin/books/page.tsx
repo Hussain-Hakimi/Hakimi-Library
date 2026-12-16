@@ -33,7 +33,7 @@ export default function ManageBooksPage() {
 
   const load = useCallback(async () => {
     const [items, cats] = await Promise.all([
-      api<AdminBook[]>("/admin/books/"),
+      api<AdminBook[]>("/admin/books/?all=true"),
       api<Category[]>("/admin/categories/"),
     ]);
     setBooks(items);
