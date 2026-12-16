@@ -130,15 +130,16 @@ export default function BargDaneshHome({ books, bookCount, categories, articles,
               <span><b aria-hidden="true">◷</b>{t.pace}</span>
             </div>
           </div>
-          <div className="bd-logo-card">
-            <div className="bd-est"><span />{fa ? "برای خوانندگان کنجکاو" : "EST. FOR CURIOUS READERS"}</div>
-            {/* The stacked logo is the exact v2 asset used in the supplied reference HTML. */}
-            <Image src="/branding/bargdanesh_logo_v2_cutout.png" alt="BargDanesh — Each leaf, a world of knowledge" className="bd-stacked-logo" width={1920} height={1280} priority />
-            <div className="bd-gold-rule" />
-            <div className="bd-logo-caption">
-              <div><strong>{fa ? "دانش، برگ به برگ" : "Knowledge, leaf by leaf."}</strong><span>{fa ? "Knowledge, leaf by leaf." : "Each leaf, a world of knowledge."}</span></div>
-              <span className="bd-leaf-mark" aria-hidden="true">✧</span>
-            </div>
+          <div className="bd-logo-card" aria-hidden="true">
+            <Image
+              src="/branding/Back-round-image.webp"
+              alt=""
+              fill
+              priority
+              sizes="(max-width: 1023px) 100vw, 48vw"
+              className="bd-hero-background"
+            />
+            <span className="bd-hero-art-mark">✧</span>
           </div>
         </div>
         <dl className="bd-stats">

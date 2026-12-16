@@ -423,7 +423,19 @@ export default function UploadManagementPage() {
         <label>{en ? "Author name(s) in English" : "نام نویسنده به انگلیسی"}<input value={authors} onChange={event => setAuthors(event.target.value)} placeholder={en ? "Separate multiple authors with commas" : "نام‌ها را با ویرگول جدا کنید"} /></label>
         <label>{en ? "Author name(s) in Persian" : "نام نویسنده به فارسی"}<input value={authorsFa} onChange={event => setAuthorsFa(event.target.value)} dir="rtl" placeholder="نام نویسنده" /></label>
         <label>{en ? "Language *" : "زبان *"}<select required value={language} onChange={event => setLanguage(event.target.value)}><option value="">{en ? "Choose one language" : "یک زبان انتخاب کنید"}</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
-        <label>{en ? "Categories" : "دسته‌بندی‌ها"}<select multiple value={categoryIds.map(String)} onChange={event => setCategoryIds(Array.from(event.target.selectedOptions, option => Number(option.value)))}>{categories.map(category => <option key={category.id} value={category.id}>{en ? (category.name_en || category.name) : (category.name_fa || category.name)}</option>)}</select></label>
+        <fieldset className="admin-category-picker">
+          <legend>{en ? "Categories" : "دسته‌بندی‌ها"}</legend>
+          <p>{en ? "Choose all categories that apply." : "همهٔ دسته‌بندی‌های مرتبط را انتخاب کنید."}</p>
+          <div className="admin-category-options">
+            {categories.map(category => {
+              const selected = categoryIds.includes(category.id);
+              return <label className={selected ? "selected" : ""} key={category.id}>
+                <input type="checkbox" checked={selected} onChange={() => setCategoryIds(current => selected ? current.filter(id => id !== category.id) : [...current, category.id])} />
+                <span>{en ? (category.name_en || category.name) : (category.name_fa || category.name)}</span>
+              </label>;
+            })}
+          </div>
+        </fieldset>
         <label>{en ? "Original title" : "عنوان اصلی"}<input value={originalTitle} onChange={event => setOriginalTitle(event.target.value)} maxLength={500} /></label>
         <label>{en ? "Original language" : "زبان اصلی"}<select value={originalLanguage} onChange={event => setOriginalLanguage(event.target.value)}><option value="">{en ? "Not specified" : "مشخص نشده"}</option><option value="en">English</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
         <label>{en ? "Publication year" : "سال انتشار"}<input type="number" min="1000" max={new Date().getFullYear() + 1} value={publicationYear} onChange={event => setPublicationYear(event.target.value)} /></label>
@@ -478,13 +490,13 @@ export default function UploadManagementPage() {
     {role === "super_admin" && <section className="upload-panel"><h2>{en ? "2. Copyright review" : "۲. بررسی حقوق نشر"}</h2>
       {rights.length ? rights.map(book => <form key={book.id} className="rights-card" onSubmit={event => approve(event, book)}>
         <div><strong>{book.title}</strong><p>{book.authors.map(author => en ? (author.name_en || author.name) : (author.name_fa || author.name)).join(en ? ", " : "، ")}</p><p>{book.has_verified_file ? (en ? "Private file verified" : "فایل خصوصی تأیید شده") : (en ? "No verified file" : "فایل تأییدشده ندارد")}</p>{book.evidence_files?.map(file => <p key={file.public_id}><a href={file.download_url}>{file.filename}</a> · {(file.size_bytes / 1024).toFixed(0)} KB</p>)}</div>
-        <select name="rights_status" defaultValue={book.rights_status}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="public_domain">{en ? "Public domain" : "مالکیت عمومی"}</option><option value="open_access">{en ? "Open access" : "دسترسی باز"}</option><option value="creative_commons">Creative Commons</option><option value="permission_granted">{en ? "Explicit permission" : "اجازهٔ صریح"}</option><option value="restricted">{en ? "Restricted" : "محدود"}</option></select>
-        <select name="distribution_permission" defaultValue={book.distribution_permission}><option value="unknown">{en ? "Unknown permission" : "اجازه نامشخص"}</option><option value="pending">{en ? "Permission pending" : "اجازه در انتظار"}</option><option value="granted">{en ? "Permission granted" : "اجازه داده شده"}</option><option value="not_granted">{en ? "Not granted" : "اجازه داده نشده"}</option><option value="not_required">{en ? "Not required" : "نیاز نیست"}</option></select>
-        <input name="license_name" placeholder={en ? "Licence name (e.g. CC BY 4.0)" : "نام مجوز"} defaultValue={book.license_name} />
-        <input name="permission_source" placeholder={en ? "Licence / permission source" : "منبع مجوز یا اجازه"} defaultValue={book.permission_source} />
-        <input name="rights_evidence_url" type="url" placeholder={en ? "Rights evidence URL" : "نشانی مدرک حقوق"} defaultValue={book.rights_evidence_url} />
-        <textarea name="rights_review_notes" placeholder={en ? "Internal review notes" : "یادداشت داخلی بررسی"} defaultValue={book.rights_review_notes} />
-        <select name="rights_review_status" defaultValue="needs_information"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option><option value="needs_information">{en ? "Needs information" : "نیازمند اطلاعات بیشتر"}</option></select>
+        <label>{en ? "Copyright status" : "وضعیت حقوق نشر"}<select name="rights_status" defaultValue={book.rights_status}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="public_domain">{en ? "Public domain" : "مالکیت عمومی"}</option><option value="open_access">{en ? "Open access" : "دسترسی باز"}</option><option value="creative_commons">Creative Commons</option><option value="permission_granted">{en ? "Explicit permission" : "اجازهٔ صریح"}</option><option value="restricted">{en ? "Restricted" : "محدود"}</option></select></label>
+        <label>{en ? "Distribution permission" : "اجازهٔ توزیع"}<select name="distribution_permission" defaultValue={book.distribution_permission}><option value="unknown">{en ? "Unknown permission" : "اجازه نامشخص"}</option><option value="pending">{en ? "Permission pending" : "اجازه در انتظار"}</option><option value="granted">{en ? "Permission granted" : "اجازه داده شده"}</option><option value="not_granted">{en ? "Not granted" : "اجازه داده نشده"}</option><option value="not_required">{en ? "Not required" : "نیاز نیست"}</option></select></label>
+        <label>{en ? "Licence name" : "نام مجوز"}<input name="license_name" placeholder={en ? "Licence name (e.g. CC BY 4.0)" : "نام مجوز"} defaultValue={book.license_name} /></label>
+        <label>{en ? "Licence or permission source" : "منبع مجوز یا اجازه"}<input name="permission_source" placeholder={en ? "Licence / permission source" : "منبع مجوز یا اجازه"} defaultValue={book.permission_source} /></label>
+        <label>{en ? "Rights evidence URL" : "نشانی مدرک حقوق"}<input name="rights_evidence_url" type="url" placeholder={en ? "Rights evidence URL" : "نشانی مدرک حقوق"} defaultValue={book.rights_evidence_url} /></label>
+        <label>{en ? "Internal review notes" : "یادداشت داخلی بررسی"}<textarea name="rights_review_notes" placeholder={en ? "Internal review notes" : "یادداشت داخلی بررسی"} defaultValue={book.rights_review_notes} /></label>
+        <label>{en ? "Review decision" : "تصمیم بررسی"}<select name="rights_review_status" defaultValue="needs_information"><option value="approved">{en ? "Approve" : "تأیید"}</option><option value="rejected">{en ? "Reject" : "رد"}</option><option value="needs_information">{en ? "Needs information" : "نیازمند اطلاعات بیشتر"}</option></select></label>
         <button>{en ? "Save decision" : "ثبت تصمیم"}</button>
       </form>) : <p>{en ? "No books are waiting for rights review." : "موردی برای بررسی حقوق وجود ندارد."}</p>}
     </section>}
