@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/auth";
 import { useLocale } from "@/i18n/locale-context";
 
@@ -7,6 +8,9 @@ type StartResponse = { signed_url: string | null; detail: string; progress: { cu
 
 export function PdfReader({ slug }: Readonly<{ slug: string }>) {
   const en = useLocale() === "en";
+  const router = useRouter();
+  const readerRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const [session, setSession] = useState<StartResponse | null>(null);
   const [error, setError] = useState("");
   const [progressError, setProgressError] = useState("");
@@ -25,6 +29,22 @@ export function PdfReader({ slug }: Readonly<{ slug: string }>) {
     return () => { active = false; };
   }, [slug, en]);
 
+  useEffect(() => {
+    function syncFullscreen() { setFullscreen(document.fullscreenElement === readerRef.current); }
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === readerRef.current) await document.exitFullscreen();
+      else if (readerRef.current?.requestFullscreen) await readerRef.current.requestFullscreen();
+      else setProgressError(en ? "Full-screen mode is not supported by this browser." : "این مرورگر از حالت تمام‌صفحه پشتیبانی نمی‌کند.");
+    } catch {
+      setProgressError(en ? "The browser did not allow full-screen mode. Use its browser controls or continue in the reader." : "مرورگر اجازهٔ حالت تمام‌صفحه نداد؛ از کنترل‌های مرورگر استفاده کنید یا مطالعه را ادامه دهید.");
+    }
+  }
+
   async function recordProgress(nextPage: number) {
     setPage(nextPage); setProgressError("");
     try { await api(`/library/progress/${slug}/`, { method: "PATCH", body: JSON.stringify({ current_page: nextPage }) }); }
@@ -35,7 +55,9 @@ export function PdfReader({ slug }: Readonly<{ slug: string }>) {
   if (!session) return <p className="reader-message">{en ? "Preparing your reading space…" : "در حال آماده‌سازی محیط مطالعه…"}</p>;
   if (!session.signed_url) return <div className="reader-message"><h2>{en ? "The reading file is not ready yet" : "فایل مطالعه هنوز آماده نیست"}</h2><p>{session.detail}</p></div>;
 
-  return <div className="reader"><div className="reader-toolbar">
+  return <div ref={readerRef} className={fullscreen ? "reader reader-fullscreen" : "reader"}><div className="reader-toolbar">
+    <button type="button" onClick={() => router.push("/books/" + encodeURIComponent(slug))}>{en ? "Exit reader" : "خروج از مطالعه"}</button>
+    <button type="button" onClick={toggleFullscreen}>{fullscreen ? (en ? "Exit full screen" : "خروج از تمام‌صفحه") : (en ? "Full screen" : "تمام‌صفحه")}</button>
     <button onClick={() => recordProgress(Math.max(1, page - 1))}>{en ? "Previous page" : "صفحهٔ پیشین"}</button>
     <span>{en ? `Page ${page}` : `صفحه ${page}`}</span>
     <button onClick={() => recordProgress(page + 1)}>{en ? "Next page" : "صفحهٔ بعدی"}</button>
