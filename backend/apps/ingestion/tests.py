@@ -748,7 +748,7 @@ class ReturnedBookMetadataEditingTests(TestCase):
             {"title_en": "Changed"},
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 403)
 
 
 class MultipleBilingualAuthorAlignmentTests(TestCase):
