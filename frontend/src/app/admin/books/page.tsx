@@ -14,6 +14,7 @@ type AdminBook = {
   rights_review_status: string; rights_status: string; distribution_permission: string;
   language: string; original_title: string; original_language: string;
   publication_year: number | null; edition: string; short_description: string; description: string;
+  publisher?: string; isbn10?: string; isbn13?: string; page_count?: number | null;
   has_verified_file: boolean; reader_count: number; save_count: number;
 };
 
