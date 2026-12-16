@@ -18,6 +18,7 @@ export type Article = {
   cover_image_url: string;
   author: string;
   category: ArticleCategory;
+  categories?: ArticleCategory[];
   tags: ArticleTag[];
   language: "fa" | "en";
   status: "draft" | "published" | "archived";
