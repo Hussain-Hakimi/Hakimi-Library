@@ -501,11 +501,12 @@ def book_cover_media(request, public_id):
 @permission_classes([IsAdministrator])
 def update_unpublished_book_metadata(request, pk):
     book = get_object_or_404(Book, pk=pk)
-    if book.is_published:
-        return Response({"detail": "Published books cannot be edited through the draft workflow."}, status=409)
     is_super_admin = request.user.is_superuser or request.user.role == User.Role.SUPER_ADMIN
-    if book.rights_review_status == Book.ReviewStatus.APPROVED and not is_super_admin:
-        return Response({"detail": "Only a Super Administrator may edit an already approved book."}, status=403)
+    # Editing an already-published or approved record is a rights-sensitive
+    # operation. Only Super Admin may do it; the edit automatically unpublishes
+    # the book and returns it to pending review while keeping its verified PDF.
+    if (book.is_published or book.rights_review_status == Book.ReviewStatus.APPROVED) and not is_super_admin:
+        return Response({"detail": "Only a Super Administrator may edit a published or rights-approved book."}, status=403)
 
     title_en = str(request.data.get("title_en", book.title_en)).strip()
     title_fa = str(request.data.get("title_fa", book.title_fa)).strip()
@@ -612,11 +613,16 @@ def update_unpublished_book_metadata(request, pk):
             candidate = f"{base_slug[:510]}-{suffix}"
             suffix += 1
         book.slug = candidate
-        if book.rights_review_status in {
+        if book.is_published or book.rights_review_status in {
             Book.ReviewStatus.APPROVED,
             Book.ReviewStatus.NEEDS_INFORMATION,
             Book.ReviewStatus.REJECTED,
         }:
+            book.is_published = False
+            book.is_readable = False
+            book.is_downloadable = False
+            book.published_by = None
+            book.published_at = None
             book.rights_review_status = Book.ReviewStatus.PENDING
             book.rights_status = Book.RightsStatus.UNKNOWN
             book.reviewed_by = None
