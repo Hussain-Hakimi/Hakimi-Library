@@ -167,8 +167,8 @@ def article_from_request(article, data):
             # Keep the legacy primary category in sync for older clients.
             article.category_id = category_ids[0]
             article.save(update_fields=["category"])
-    elif article.pk and not article.categories.exists():
-        article.categories.add(article.category)
+    elif "category" in data or not article.categories.exists():
+        article.categories.set([article.category])
     if "tags" in data:
         tags = []
         for item in data["tags"]:
