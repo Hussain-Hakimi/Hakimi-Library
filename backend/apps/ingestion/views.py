@@ -1004,6 +1004,12 @@ def rights_review(request):
             URLValidator()(evidence_url)
         except ValidationError:
             return _field_error("rights_evidence_url", "Enter a valid rights-evidence URL.", "Paste the complete source address beginning with https://, or correct the URL before saving the review.")
+        if Book.objects.filter(rights_evidence_url__iexact=evidence_url).exclude(pk=book.pk).exists():
+            return _field_error(
+                "rights_evidence_url",
+                "This rights-evidence URL is already registered on another book.",
+                "Check that you selected the correct book-specific evidence page. If the source is intentionally shared, attach a separate evidence file or a page that clearly identifies this book.",
+            )
     if review_status == Book.ReviewStatus.APPROVED:
         if rights_status not in distributable_statuses:
             return Response({"detail": "Restricted or unknown rights cannot be approved for distribution."}, status=400)
