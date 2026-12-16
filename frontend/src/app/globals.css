@@ -721,16 +721,18 @@ html[dir="ltr"] body { font-family: var(--font-body), Arial, sans-serif; }
   border-color: rgb(201 162 75 / .45);
   background: var(--emerald);
 }
-.bd-hero-background { z-index: -2; object-fit: cover; object-position: center; }
+.bd-hero-background { z-index: 0; object-fit: cover; object-position: center; }
 .bd-logo-card::after {
   position: absolute;
-  z-index: -1;
+  z-index: 1;
   inset: 0;
   background: linear-gradient(135deg, rgb(8 42 33 / .12), rgb(8 42 33 / .34));
   content: "";
   pointer-events: none;
 }
 .bd-hero-art-mark {
+  position: relative;
+  z-index: 2;
   color: rgb(255 255 255 / .92);
   font-size: clamp(2.2rem, 6vw, 4.5rem);
   text-shadow: 0 4px 24px rgb(0 0 0 / .28);
