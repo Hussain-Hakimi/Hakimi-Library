@@ -433,7 +433,6 @@ export default function UploadManagementPage() {
         <p><strong>{en ? "Authors (Persian)" : "نویسندگان (فارسی)"}:</strong> {authorsFa || "—"}</p>
         <p><strong>{en ? "Language" : "زبان"}:</strong> {language}</p>
         <p><strong>{en ? "Publication year" : "سال انتشار"}:</strong> {publicationYear || "—"}</p>
-        <p><strong>{en ? "Publisher" : "ناشر"}:</strong> {publisher || "—"}</p>
         <p>{en ? "This book will remain unpublished, with unknown rights and pending review. It cannot be read or downloaded until an authorized rights review approves distribution." : "کتاب منتشرنشده و با وضعیت حقوق نامشخص و در انتظار بررسی ثبت می‌شود. تا تأیید حقوق توزیع، خواندن یا دانلود آن ممکن نیست."}</p>
         {duplicates.length > 0 && <div role="alert"><strong>{en ? "Possible duplicate books — please check:" : "کتاب‌های احتمالا تکراری — لطفاً بررسی کنید:"}</strong>{duplicates.map(item => <p key={item.id}>#{item.id} · {item.title}</p>)}</div>}
         <button type="button" disabled={saving} onClick={finishBook}>{saving ? (en ? "Finishing…" : "در حال ثبت…") : (en ? "Finish and save unpublished book" : "ثبت کتاب به‌صورت منتشرنشده")}</button>
