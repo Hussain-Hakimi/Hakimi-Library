@@ -32,6 +32,7 @@ export default function UploadManagementPage() {
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
   const [title, setTitle] = useState("");
   const [authors, setAuthors] = useState("");
   const [language, setLanguage] = useState("");
@@ -74,6 +75,7 @@ export default function UploadManagementPage() {
     setOriginalLanguage(String(meta.original_language || ""));
     setEdition(String(meta.edition || ""));
     setShortDescription(String(meta.short_description || ""));
+    setSelectedCategoryIds(Array.isArray(meta.category_ids) ? meta.category_ids.map(Number).filter(Number.isInteger) : []);
   }, []);
 
   useEffect(() => {
@@ -116,7 +118,7 @@ export default function UploadManagementPage() {
       language, original_language: originalLanguage, original_title: originalTitle,
       publication_year: publicationYear || null, edition,
       short_description: shortDescription, description: shortDescription,
-      cover_image_url: "", category_ids: [],
+      cover_image_url: "", category_ids: selectedCategoryIds,
     };
   }
 
@@ -238,7 +240,7 @@ export default function UploadManagementPage() {
       const result = await api<{ book_id: number }> (`/admin/book-upload-sessions/${session.id}/finalize/`, { method: "POST" });
       window.localStorage.removeItem("bargdanesh-book-upload-session");
       setAvailableSessions(current => current.filter(item => item.id !== session.id));
-      setSession(null); setStep(1); setTitle(""); setTitleFa(""); setAuthors(""); setAuthorsFa(""); setLanguage(""); setOriginalTitle(""); setOriginalLanguage(""); setPublicationYear(""); setEdition(""); setShortDescription(""); setCoverAsset(null); setFieldErrors({}); setErrorSolution(""); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
+      setSession(null); setStep(1); setTitle(""); setTitleFa(""); setAuthors(""); setAuthorsFa(""); setLanguage(""); setOriginalTitle(""); setOriginalLanguage(""); setPublicationYear(""); setEdition(""); setShortDescription(""); setSelectedCategoryIds([]); setCoverAsset(null); setFieldErrors({}); setErrorSolution(""); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
       if (role === "super_admin") {
         try {
           const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
@@ -415,6 +417,9 @@ export default function UploadManagementPage() {
         <label>{en ? "Publication year" : "سال انتشار"}<input name="publication_year" type="number" min="1000" max={new Date().getFullYear() + 1} value={publicationYear} onChange={event => { setPublicationYear(event.target.value); setFieldErrors({}); }} aria-invalid={!!fieldError("publication_year")} />{fieldError("publication_year") && <small className="field-error" role="alert">{fieldError("publication_year")}</small>}</label>
         <label>{en ? "Edition" : "ویرایش"}<input name="edition" value={edition} onChange={event => { setEdition(event.target.value); setFieldErrors({}); }} maxLength={120} aria-invalid={!!fieldError("edition")} />{fieldError("edition") && <small className="field-error" role="alert">{fieldError("edition")}</small>}</label>
         <label>{en ? "Short description" : "توضیح کوتاه"}<textarea name="short_description" value={shortDescription} onChange={event => { setShortDescription(event.target.value); setFieldErrors({}); }} rows={3} maxLength={1000} aria-invalid={!!fieldError("short_description")} />{fieldError("short_description") && <small className="field-error" role="alert">{fieldError("short_description")}</small>}</label>
+        <fieldset className="book-category-picker"><legend>{en ? "Book categories (choose one or more)" : "دسته‌بندی کتاب (یک یا چند مورد انتخاب کنید)"}</legend>
+          {categories.length ? categories.map(category => <label key={category.id}><input type="checkbox" checked={selectedCategoryIds.includes(category.id)} onChange={event => setSelectedCategoryIds(current => event.target.checked ? [...current, category.id] : current.filter(id => id !== category.id))} /> {en ? (category.name_en || category.name) : (category.name_fa || category.name)}</label>) : <p>{en ? "No categories are available yet. Create them in Category Management." : "هنوز دسته‌بندی‌ای وجود ندارد. ابتدا در مدیریت دسته‌بندی‌ها ایجاد کنید."}</p>}
+        </fieldset>
         <label>{en ? "Cover image (optional · JPG, PNG, WebP · max 10 MB)" : "تصویر جلد (اختیاری · JPG، PNG، WebP · حداکثر ۱۰ مگابایت)"}
           <input name="cover_image" type="file" accept="image/jpeg,image/png,image/webp" disabled={assetUploading || !!coverAsset} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadBookAsset(file, "cover"); }} />
         </label>

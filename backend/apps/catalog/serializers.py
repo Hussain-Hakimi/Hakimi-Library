@@ -42,6 +42,9 @@ class AdminBookSerializer(serializers.ModelSerializer):
     authors = AuthorSerializer(many=True)
     categories = CategorySerializer(many=True)
     has_verified_file = serializers.SerializerMethodField()
+    reader_count = serializers.IntegerField(read_only=True)
+    save_count = serializers.IntegerField(read_only=True)
+    download_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Book
@@ -54,7 +57,7 @@ class AdminBookSerializer(serializers.ModelSerializer):
             "edition", "isbn10", "isbn13", "page_count", "keywords",
             "cover_image_url", "source_of_pdf", "rights_holder",
             "distribution_permission", "permission_source", "rights_evidence_url",
-            "license_name", "rights_review_notes",
+            "license_name", "rights_review_notes", "reader_count", "save_count", "download_count",
         )
 
     def get_has_verified_file(self, book):

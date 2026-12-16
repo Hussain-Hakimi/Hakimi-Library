@@ -574,3 +574,34 @@ class ArticleCategoryPermissionTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["name_en"], "Science")
         self.assertEqual(response.json()["name_fa"], "علوم")
+
+
+class ArticleMultipleCategoryTests(ArticleApiTests):
+    def test_existing_primary_category_is_preserved_and_multiple_categories_can_be_assigned(self):
+        secondary = ArticleCategory.objects.create(name="Software Engineering", slug="software-engineering")
+        article = Article.objects.create(
+            title="Multiple topics", slug="multiple-topics", author=self.editor,
+            category=self.category, status=Article.Status.DRAFT,
+        )
+        self.client.force_login(self.editor)
+        response = self.client.patch(
+            reverse("admin-article-detail", kwargs={"pk": article.pk}),
+            {"category": self.category.pk, "category_ids": [self.category.pk, secondary.pk]},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        article.refresh_from_db()
+        self.assertEqual(set(article.categories.values_list("id", flat=True)), {self.category.pk, secondary.pk})
+        self.assertEqual(article.category_id, self.category.pk)
+
+    def test_public_category_filter_matches_secondary_categories(self):
+        secondary = ArticleCategory.objects.create(name="Computer Science", slug="computer-science")
+        article = Article.objects.create(
+            title="Computer science topic", slug="computer-science-topic", author=self.editor,
+            category=self.category, status=Article.Status.PUBLISHED,
+        )
+        article.categories.add(secondary)
+        response = self.client.get(reverse("article-list"), {"category": secondary.slug})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 1)
+        self.assertEqual(response.json()["results"][0]["slug"], article.slug)

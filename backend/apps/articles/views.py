@@ -152,6 +152,23 @@ def article_from_request(article, data):
     if not article.slug and article.title:
         article.slug = slugify(article.title, allow_unicode=True)
     article.save()
+    if "categories" in data or "category_ids" in data:
+        raw_ids = data.get("category_ids", data.get("categories", []))
+        if not isinstance(raw_ids, list):
+            raise ValidationError({"categories": ["Choose one or more valid categories."]})
+        try:
+            category_ids = [int(value) for value in raw_ids]
+        except (TypeError, ValueError):
+            raise ValidationError({"categories": ["Choose valid category identifiers."]})
+        if len(category_ids) != len(set(category_ids)) or ArticleCategory.objects.filter(pk__in=category_ids).count() != len(category_ids):
+            raise ValidationError({"categories": ["One or more selected categories do not exist."]})
+        if category_ids:
+            article.categories.set(category_ids)
+            # Keep the legacy primary category in sync for older clients.
+            article.category_id = category_ids[0]
+            article.save(update_fields=["category"])
+    elif "category" in data or not article.categories.exists():
+        article.categories.set([article.category])
     if "tags" in data:
         tags = []
         for item in data["tags"]:
@@ -177,7 +194,7 @@ def article_list(request):
     queryset = (
         Article.objects.filter(status=Article.Status.PUBLISHED)
         .select_related("author", "category")
-        .prefetch_related("tags")
+        .prefetch_related("tags", "categories")
     )
     search = request.query_params.get("search", "").strip()
     if search:
@@ -187,7 +204,7 @@ def article_list(request):
             | Q(tags__name__icontains=search)
         ).distinct()
     if category := request.query_params.get("category"):
-        queryset = queryset.filter(category__slug=category)
+        queryset = queryset.filter(Q(category__slug=category) | Q(categories__slug=category)).distinct()
     if language := request.query_params.get("language"):
         queryset = queryset.filter(language=language)
     if request.query_params.get("featured") == "true":
@@ -215,8 +232,9 @@ def article_category_list(request):
     categories = (
         ArticleCategory.objects.annotate(
             article_count=Count(
-                "articles",
-                filter=Q(articles__status=Article.Status.PUBLISHED),
+                "categorized_articles",
+                filter=Q(categorized_articles__status=Article.Status.PUBLISHED),
+                distinct=True,
             )
         )
     )
@@ -233,7 +251,7 @@ def admin_article_category_list(request):
 
     if request.method == "GET":
         categories = ArticleCategory.objects.annotate(
-            article_count=Count("articles", filter=Q(articles__status=Article.Status.PUBLISHED))
+            article_count=Count("categorized_articles", filter=Q(categorized_articles__status=Article.Status.PUBLISHED), distinct=True)
         )
         return Response(ArticleCategorySerializer(categories, many=True).data)
 
@@ -261,7 +279,7 @@ def admin_article_category_list(request):
 
     category = get_object_or_404(ArticleCategory, pk=request.data.get("id"))
     if request.method == "DELETE":
-        if category.articles.exists():
+        if category.articles.exists() or category.categorized_articles.exists():
             return Response({"detail": "Move or remove articles in this category before deleting it."}, status=409)
         audit(request, "article_category_delete", category)
         category.delete()
@@ -287,7 +305,7 @@ def admin_article_list_create(request):
     if request.method == "GET":
         queryset = (
             Article.objects.select_related("author", "category")
-            .prefetch_related("tags")
+            .prefetch_related("tags", "categories")
             .order_by("-updated_at")
         )
         search = request.query_params.get("search", "").strip()

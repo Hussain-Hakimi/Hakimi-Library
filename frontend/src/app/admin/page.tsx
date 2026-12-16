@@ -100,6 +100,7 @@ export default function AdminPage() {
       <p className="admin-intro">{en ? "Signed in as" : "واردشده با نقش"}: {roleLabel[user.role] ?? user.role}</p>
       <div className="admin-main-actions">
         <Link className="button primary" href="/admin/uploads">{en ? "Book uploads & rights review" : "بارگذاری کتاب و بررسی حقوق"}</Link>
+        <Link className="button secondary" href="/admin/books">{en ? "Manage books" : "مدیریت کتاب‌ها"}</Link>
         <Link className="button secondary" href="/admin/articles">{en ? "Manage articles" : "مدیریت مقاله‌ها"}</Link>
         {(user.role === "super_admin" || user.role === "admin") && <Link className="button secondary" href="/admin/categories">{en ? "Manage categories" : "مدیریت دسته‌بندی‌ها"}</Link>}
       </div>

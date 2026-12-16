@@ -6,7 +6,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from apps.catalog.models import Book
-from .models import Favorite, ReadingHistory, ReadingProgress
+from .models import BookDownload, Favorite, ReadingHistory, ReadingProgress
 from .serializers import FavoriteSerializer, ReadingHistorySerializer, ReadingProgressSerializer, ReadingProgressUpdateSerializer
 
 
@@ -78,3 +78,32 @@ def start_reading(request, slug):
     except Exception:
         return Response({"detail": "Private file storage is temporarily unavailable."}, status=503)
     return Response({"book": book.slug, "progress": ReadingProgressSerializer(progress).data, "signed_url": signed_url, "detail": "Time-limited reader access granted."})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def download_book(request, slug):
+    """Issue a short-lived PDF URL and record only successful URL issuance."""
+    book = get_object_or_404(
+        Book,
+        slug=slug,
+        is_published=True,
+        is_downloadable=True,
+        rights_review_status=Book.ReviewStatus.APPROVED,
+        rights_status__in=[Book.RightsStatus.PUBLIC_DOMAIN, Book.RightsStatus.OPEN_ACCESS, Book.RightsStatus.CREATIVE_COMMONS, Book.RightsStatus.PERMISSION_GRANTED],
+    )
+    try:
+        from apps.ingestion.models import BookFile
+        from apps.ingestion.storage import download_url
+        file = book.file
+        if file.status != BookFile.UploadStatus.VERIFIED:
+            raise BookFile.DoesNotExist
+        signed_url = download_url(file.storage_key)
+    except (AttributeError, BookFile.DoesNotExist):
+        return Response({"detail": "A verified private PDF is not available for download."}, status=404)
+    except ImproperlyConfigured:
+        return Response({"detail": "Private file storage is not configured."}, status=503)
+    except Exception:
+        return Response({"detail": "Private file storage is temporarily unavailable."}, status=503)
+    BookDownload.objects.create(user=request.user, book=book)
+    return Response({"signed_url": signed_url, "detail": "A time-limited download link was issued."})
