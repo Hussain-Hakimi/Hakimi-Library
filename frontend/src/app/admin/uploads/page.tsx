@@ -23,6 +23,8 @@ export default function UploadManagementPage() {
   const [publishQueue, setPublishQueue] = useState<AdminBook[]>([]);
   const [editingBookId, setEditingBookId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const [errorSolution, setErrorSolution] = useState("");
   const [role, setRole] = useState("");
   const [session, setSession] = useState<UploadSession | null>(null);
   const [availableSessions, setAvailableSessions] = useState<UploadSession[]>([]);
@@ -59,6 +61,16 @@ export default function UploadManagementPage() {
   const [assetUploading, setAssetUploading] = useState(false);
   const [duplicates, setDuplicates] = useState<Duplicate[]>([]);
   const [saving, setSaving] = useState(false);
+  function reportError(error: unknown, fallback: string) {
+    const typed = error as Error & { fieldErrors?: Record<string, string[]>; solution?: string };
+    setMessage(error instanceof Error ? error.message : fallback);
+    setFieldErrors(typed.fieldErrors || {});
+    setErrorSolution(typed.solution || (en
+      ? "Check the information and network connection, then retry. A verified PDF upload session can be resumed."
+      : "اطلاعات و اتصال شبکه را بررسی کنید و دوباره تلاش کنید. نشست PDF تأییدشده قابل ادامه است."));
+  }
+  function fieldError(name: string) { return fieldErrors[name]?.[0] || ""; }
+
   const applyUploadSession = useCallback((saved: UploadSession) => {
     setSession(saved);
     setStep(saved.status === "verified" ? 2 : 1);
@@ -124,23 +136,20 @@ export default function UploadManagementPage() {
   }, [router, applyUploadSession]);
 
   function buildMetadataPayload() {
-    const authorNamesEn = authors.trim() ? authors.split(/[,،\n]/).map(value => value.trim()) : [];
-    const authorNamesFa = authorsFa.trim() ? authorsFa.split(/[,،\n]/).map(value => value.trim()) : [];
+    const authorNamesEn = authors.trim() ? authors.split(/[,،\\n]/).map(value => value.trim()) : [];
+    const authorNamesFa = authorsFa.trim() ? authorsFa.split(/[,،\\n]/).map(value => value.trim()) : [];
     const authorCount = Math.max(authorNamesEn.length, authorNamesFa.length);
     const canonicalAuthors = Array.from({ length: authorCount }, (_, index) => authorNamesEn[index] || authorNamesFa[index] || "");
     return {
       title: title.trim() || titleFa.trim(), title_en: title.trim(), title_fa: titleFa.trim(),
       authors: canonicalAuthors, authors_en: authorNamesEn, authors_fa: authorNamesFa,
-      language, original_title: originalTitle, original_language: originalLanguage,
-      category_ids: categoryIds, description, short_description: shortDescription,
-      publication_year: publicationYear || null, publisher, edition, isbn10, isbn13,
-      page_count: pageCount || null,
-      keywords: keywords.split(/[,،\n]/).map(value => value.trim()).filter(Boolean),
-      cover_image_url: coverImageUrl, source_of_pdf: sourceOfPdf, rights_holder: rightsHolder,
-      distribution_permission: distributionPermission, permission_source: permissionSource,
-      rights_evidence_url: rightsEvidenceUrl, license_name: licenseName,
+      language, original_language: originalLanguage, original_title: originalTitle,
+      publication_year: publicationYear || null, edition,
+      short_description: shortDescription, description: shortDescription,
+      cover_image_url: "", category_ids: [],
     };
   }
+
   async function uploadFirstPdf(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -231,7 +240,7 @@ export default function UploadManagementPage() {
       setAvailableSessions(current => current.map(item => item.id === result.session.id ? result.session : item));
       setMessage(en ? "Draft details saved. You can safely return and continue later." : "پیش‌نویس اطلاعات ذخیره شد؛ می‌توانید بعداً ادامه دهید.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : (en ? "Could not save draft." : "ذخیرهٔ پیش‌نویس انجام نشد."));
+      reportError(error, en ? "Could not save draft." : "ذخیرهٔ پیش‌نویس انجام نشد.");
     } finally { setSaving(false); }
   }
 
@@ -247,7 +256,7 @@ export default function UploadManagementPage() {
       setAvailableSessions(current => current.map(item => item.id === result.session.id ? result.session : item));
       setDuplicates(result.possible_duplicates); setStep(3);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : (en ? "Could not save book details." : "ذخیرهٔ اطلاعات کتاب انجام نشد."));
+      reportError(error, en ? "Could not save book details." : "ذخیرهٔ اطلاعات کتاب انجام نشد.");
     } finally { setSaving(false); }
   }
 
@@ -265,13 +274,20 @@ export default function UploadManagementPage() {
       setAvailableSessions(current => current.filter(item => item.id !== session.id));
       setSession(null); setStep(1); setTitle(""); setTitleFa(""); setAuthors(""); setAuthorsFa(""); setDescription(""); setCoverAsset(null); setRightsEvidenceAssets([]); setMessage(en ? `Book #${result.book_id} was saved as an unpublished draft and is waiting for rights review.` : `کتاب شمارهٔ ${result.book_id} به‌صورت پیش‌نویس ذخیره شد و در انتظار بررسی حقوق است.`);
       if (role === "super_admin") {
-        const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
-        const updatedBooks = await api<AdminBook[]>("/admin/books/");
-        setRights(updatedRights);
-        setPublishQueue(updatedBooks);
+        try {
+          const updatedRights = await api<RightsBook[]>("/admin/rights-review/");
+          setRights(updatedRights);
+        } catch (refreshError) {
+          reportError(refreshError, en ? "The book was saved, but the review queue could not refresh. Refresh this page." : "کتاب ذخیره شد، اما صف بررسی تازه نشد. صفحه را تازه‌سازی کنید.");
+        }
+        try {
+          setPublishQueue(await api<AdminBook[]>("/admin/books/"));
+        } catch {
+          // The rights queue refresh above is independent of this secondary list.
+        }
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : (en ? "Could not finish the book." : "ثبت نهایی کتاب انجام نشد."));
+      reportError(error, en ? "Could not finish the book." : "ثبت نهایی کتاب انجام نشد.");
     } finally { setSaving(false); }
   }
 
@@ -385,7 +401,12 @@ export default function UploadManagementPage() {
     <h1>{en ? "Secure book uploads" : "بارگذاری امن کتاب‌ها"}</h1>
     <p className="admin-intro">{en ? "PDF files are uploaded directly from your browser to private object storage using a short-lived upload permission. They do not pass through the application server." : "PDFها از مرورگر با مجوز کوتاه‌مدت مستقیماً به فضای ذخیره‌سازی خصوصی فرستاده می‌شوند و از سرور برنامه عبور نمی‌کنند."}</p>
     <div className="admin-main-actions"><Link className="button secondary" href="/admin">{en ? "Back to dashboard" : "بازگشت به داشبورد"}</Link></div>
-    {message && <p className="form-message" role="status">{message}</p>}
+    {message && <div className="form-message" role={Object.keys(fieldErrors).length ? "alert" : "status"}>
+      <strong>{Object.keys(fieldErrors).length ? (en ? "What went wrong" : "چه مشکلی رخ داد") : (en ? "Status" : "وضعیت")}</strong>
+      <p>{message}</p>
+      {Object.keys(fieldErrors).length > 0 && <ul>{Object.entries(fieldErrors).map(([field, messages]) => <li key={field}><strong>{field.replaceAll("_", " ")}:</strong> {messages.join(" ")}</li>)}</ul>}
+      {errorSolution && <p><strong>{en ? "How to fix it" : "راه‌حل"}:</strong> {errorSolution}</p>}
+    </div>}
 
     {["super_admin", "admin"].includes(role) && <section className="upload-panel" dir={en ? "ltr" : "rtl"}>
       <h2>{en ? "New book — guided upload" : "کتاب جدید — بارگذاری مرحله‌ای"}</h2>
@@ -418,50 +439,20 @@ export default function UploadManagementPage() {
       {step === 2 && <div>
         <h3>{en ? "Step 2 — Add book information" : "مرحلهٔ ۲ — افزودن اطلاعات کتاب"}</h3>
         <p>{en ? "PDF verified" : "فایل PDF تأیید شده"} · {session?.filename} · {session ? (session.size_bytes / 1024 / 1024).toFixed(1) : ""} MB</p>
-        <label>{en ? "English book title" : "عنوان انگلیسی کتاب"}<input value={title} onChange={event => setTitle(event.target.value)} maxLength={500} /></label>
-        <label>{en ? "Persian book title" : "عنوان فارسی کتاب"}<input value={titleFa} onChange={event => setTitleFa(event.target.value)} maxLength={500} dir="rtl" /></label>
-        <label>{en ? "Author name(s) in English" : "نام نویسنده به انگلیسی"}<input value={authors} onChange={event => setAuthors(event.target.value)} placeholder={en ? "Separate multiple authors with commas" : "نام‌ها را با ویرگول جدا کنید"} /></label>
-        <label>{en ? "Author name(s) in Persian" : "نام نویسنده به فارسی"}<input value={authorsFa} onChange={event => setAuthorsFa(event.target.value)} dir="rtl" placeholder="نام نویسنده" /></label>
-        <label>{en ? "Language *" : "زبان *"}<select required value={language} onChange={event => setLanguage(event.target.value)}><option value="">{en ? "Choose one language" : "یک زبان انتخاب کنید"}</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
-        <fieldset className="admin-category-picker">
-          <legend>{en ? "Categories" : "دسته‌بندی‌ها"}</legend>
-          <p>{en ? "Choose all categories that apply." : "همهٔ دسته‌بندی‌های مرتبط را انتخاب کنید."}</p>
-          <div className="admin-category-options">
-            {categories.map(category => {
-              const selected = categoryIds.includes(category.id);
-              return <label className={selected ? "selected" : ""} key={category.id}>
-                <input type="checkbox" checked={selected} onChange={() => setCategoryIds(current => selected ? current.filter(id => id !== category.id) : [...current, category.id])} />
-                <span>{en ? (category.name_en || category.name) : (category.name_fa || category.name)}</span>
-              </label>;
-            })}
-          </div>
-        </fieldset>
-        <label>{en ? "Original title" : "عنوان اصلی"}<input value={originalTitle} onChange={event => setOriginalTitle(event.target.value)} maxLength={500} /></label>
-        <label>{en ? "Original language" : "زبان اصلی"}<select value={originalLanguage} onChange={event => setOriginalLanguage(event.target.value)}><option value="">{en ? "Not specified" : "مشخص نشده"}</option><option value="en">English</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select></label>
-        <label>{en ? "Publication year" : "سال انتشار"}<input type="number" min="1000" max={new Date().getFullYear() + 1} value={publicationYear} onChange={event => setPublicationYear(event.target.value)} /></label>
-        <label>{en ? "Publisher" : "ناشر"}<input value={publisher} onChange={event => setPublisher(event.target.value)} maxLength={255} /></label>
-        <label>{en ? "Edition" : "ویرایش"}<input value={edition} onChange={event => setEdition(event.target.value)} maxLength={120} /></label>
-        <label>ISBN-10<input value={isbn10} onChange={event => setIsbn10(event.target.value)} maxLength={13} /></label>
-        <label>ISBN-13<input value={isbn13} onChange={event => setIsbn13(event.target.value)} maxLength={17} /></label>
-        <label>{en ? "Number of pages (optional)" : "تعداد صفحات"}<input type="number" min="1" max="1000000" value={pageCount} onChange={event => setPageCount(event.target.value)} /></label>
-        <label>{en ? "Short description" : "توضیح کوتاه"}<textarea value={shortDescription} onChange={event => setShortDescription(event.target.value)} rows={2} maxLength={1000} /></label>
-        <label>{en ? "Full description" : "توضیحات کامل"}<textarea value={description} onChange={event => setDescription(event.target.value)} rows={4} maxLength={20000} /></label>
-        <label>{en ? "Keywords (comma-separated)" : "کلیدواژه‌ها (با ویرگول جدا شوند)"}<input value={keywords} onChange={event => setKeywords(event.target.value)} /></label>
-        <label>{en ? "PDF source" : "منبع فایل PDF"}<input value={sourceOfPdf} onChange={event => setSourceOfPdf(event.target.value)} maxLength={500} placeholder={en ? "Publisher, author, institution, or URL" : "ناشر، نویسنده، مؤسسه یا نشانی"}/></label>
-        <label>{en ? "Copyright / rights holder" : "صاحب حق نشر"}<input value={rightsHolder} onChange={event => setRightsHolder(event.target.value)} maxLength={500} /></label>
-        <label>{en ? "Distribution permission" : "وضعیت اجازه توزیع"}<select value={distributionPermission} onChange={event => setDistributionPermission(event.target.value)}><option value="unknown">{en ? "Unknown" : "نامشخص"}</option><option value="pending">{en ? "Pending" : "در انتظار"}</option><option value="granted">{en ? "Granted" : "داده شده"}</option><option value="not_granted">{en ? "Not granted" : "داده نشده"}</option><option value="not_required">{en ? "Not required (evidence needed)" : "نیاز نیست (مدرک لازم است)"}</option></select></label>
-        <label>{en ? "Licence name (e.g. CC BY 4.0)" : "نام مجوز (مثلاً CC BY 4.0)"}<input value={licenseName} onChange={event => setLicenseName(event.target.value)} maxLength={255} /></label>
-        <label>{en ? "Permission / licence source" : "منبع اجازه یا مجوز"}<input value={permissionSource} onChange={event => setPermissionSource(event.target.value)} maxLength={500} /></label>
-        <label>{en ? "Rights evidence URL" : "نشانی مدرک حقوق نشر"}<input type="url" value={rightsEvidenceUrl} onChange={event => setRightsEvidenceUrl(event.target.value)} placeholder="https://…" /></label>
-        <label>{en ? "Upload cover image (JPG, PNG, WebP · max 10 MB)" : "بارگذاری تصویر جلد (JPG، PNG، WebP · حداکثر ۱۰ مگابایت)"}
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={assetUploading || !!coverAsset} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadBookAsset(file, "cover"); }} />
+        <label>{en ? "English book title" : "عنوان انگلیسی کتاب"}<input name="title_en" value={title} onChange={event => setTitle(event.target.value)} maxLength={500} aria-invalid={!!fieldError("title_en")} />{fieldError("title_en") && <small className="field-error" role="alert">{fieldError("title_en")}</small>}</label>
+        <label>{en ? "Persian book title" : "عنوان فارسی کتاب"}<input name="title_fa" value={titleFa} onChange={event => setTitleFa(event.target.value)} maxLength={500} dir="rtl" aria-invalid={!!fieldError("title_fa")} />{fieldError("title_fa") && <small className="field-error" role="alert">{fieldError("title_fa")}</small>}</label>
+        <label>{en ? "Author name(s) in English" : "نام نویسنده به انگلیسی"}<input name="authors_en" value={authors} onChange={event => setAuthors(event.target.value)} placeholder={en ? "Separate multiple authors with commas" : "نام‌ها را با ویرگول جدا کنید"} aria-invalid={!!fieldError("authors_en")} />{fieldError("authors_en") && <small className="field-error" role="alert">{fieldError("authors_en")}</small>}</label>
+        <label>{en ? "Author name(s) in Persian" : "نام نویسنده به فارسی"}<input name="authors_fa" value={authorsFa} onChange={event => setAuthorsFa(event.target.value)} dir="rtl" placeholder="نام نویسنده" aria-invalid={!!fieldError("authors_fa")} />{fieldError("authors_fa") && <small className="field-error" role="alert">{fieldError("authors_fa")}</small>}</label>
+        <label>{en ? "Book language *" : "زبان کتاب *"}<select name="language" required value={language} onChange={event => setLanguage(event.target.value)} aria-invalid={!!fieldError("language")}><option value="">{en ? "Choose one language" : "یک زبان انتخاب کنید"}</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="en">English</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select>{fieldError("language") && <small className="field-error" role="alert">{fieldError("language")}</small>}</label>
+        <label>{en ? "Original language" : "زبان اصلی"}<select name="original_language" value={originalLanguage} onChange={event => setOriginalLanguage(event.target.value)} aria-invalid={!!fieldError("original_language")}><option value="">{en ? "Not specified" : "مشخص نشده"}</option><option value="en">English</option><option value="fa">{en ? "Persian / Dari" : "فارسی / دری"}</option><option value="ar">Arabic</option><option value="multi">{en ? "Multilingual" : "چندزبانه"}</option><option value="other">{en ? "Other" : "سایر"}</option></select>{fieldError("original_language") && <small className="field-error" role="alert">{fieldError("original_language")}</small>}</label>
+        <label>{en ? "Original title" : "عنوان اصلی"}<input name="original_title" value={originalTitle} onChange={event => setOriginalTitle(event.target.value)} maxLength={500} aria-invalid={!!fieldError("original_title")} />{fieldError("original_title") && <small className="field-error" role="alert">{fieldError("original_title")}</small>}</label>
+        <label>{en ? "Publication year" : "سال انتشار"}<input name="publication_year" type="number" min="1000" max={new Date().getFullYear() + 1} value={publicationYear} onChange={event => setPublicationYear(event.target.value)} aria-invalid={!!fieldError("publication_year")} />{fieldError("publication_year") && <small className="field-error" role="alert">{fieldError("publication_year")}</small>}</label>
+        <label>{en ? "Edition" : "ویرایش"}<input name="edition" value={edition} onChange={event => setEdition(event.target.value)} maxLength={120} aria-invalid={!!fieldError("edition")} />{fieldError("edition") && <small className="field-error" role="alert">{fieldError("edition")}</small>}</label>
+        <label>{en ? "Short description" : "توضیح کوتاه"}<textarea name="short_description" value={shortDescription} onChange={event => setShortDescription(event.target.value)} rows={3} maxLength={1000} aria-invalid={!!fieldError("short_description")} />{fieldError("short_description") && <small className="field-error" role="alert">{fieldError("short_description")}</small>}</label>
+        <label>{en ? "Cover image (optional · JPG, PNG, WebP · max 10 MB)" : "تصویر جلد (اختیاری · JPG، PNG، WebP · حداکثر ۱۰ مگابایت)"}
+          <input name="cover_image" type="file" accept="image/jpeg,image/png,image/webp" disabled={assetUploading || !!coverAsset} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadBookAsset(file, "cover"); }} />
         </label>
         {coverAsset && <p>{en ? "Verified cover" : "جلد تأییدشده"}: {coverAsset.filename}</p>}
-        <label>{en ? "Or cover image URL (optional fallback)" : "یا نشانی تصویر جلد (اختیاری)"}<input type="url" value={coverImageUrl} onChange={event => setCoverImageUrl(event.target.value)} placeholder="https://…" /></label>
-        <label>{en ? "Upload rights evidence (PDF/JPG/PNG/WebP · max 10 MB each)" : "بارگذاری مدرک حقوق نشر (PDF/JPG/PNG/WebP · حداکثر ۱۰ مگابایت)"}
-          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple disabled={assetUploading || rightsEvidenceAssets.length >= 5} onChange={uploadRightsEvidence} />
-        </label>
-        {rightsEvidenceAssets.map(asset => <p key={asset.public_id}>{en ? "Verified evidence" : "مدرک تأییدشده"}: {asset.filename}</p>)}
         <p>{en ? "Metadata suggestions must be checked by the administrator. The filename is not treated as verified book metadata." : "اطلاعات کتاب باید توسط مدیر بررسی شود؛ نام فایل به‌عنوان اطلاعات تأییدشده در نظر گرفته نمی‌شود."}</p>
         <button type="button" className="button secondary" disabled={saving} onClick={saveBookDraft}>{en ? "Save draft and continue later" : "ذخیرهٔ پیش‌نویس و ادامه در آینده"}</button>
         <button type="button" disabled={saving || !(title.trim() || titleFa.trim()) || !(authors.trim() || authorsFa.trim())} onClick={saveBookMetadata}>{saving ? (en ? "Saving…" : "در حال ذخیره…") : (en ? "Save details and review" : "ذخیره و بازبینی")}</button>
