@@ -17,6 +17,11 @@ const THEME_CHANGE_EVENT = "bargdanesh-theme-change";
 
 type Theme = "light" | "dark";
 
+function isNavigationActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 function getStoredLocale(): Locale {
   return window.localStorage.getItem(LOCALE_KEY) === "en" ? "en" : "fa";
 }
@@ -126,11 +131,11 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
   }
 
   const links = [
-    { href: "/#library", label: copy.navigation.home === "خانه" ? "کتابخانه" : "Library" },
-    { href: "/books", label: copy.navigation.catalog },
+    { href: "/", label: fa ? "خانه" : "Home" },
+    { href: "/books", label: fa ? "کتابخانه" : "Library" },
     { href: "/articles", label: fa ? "مقالات" : "Articles" },
-    { href: "/#categories", label: copy.navigation.categories },
-    { href: "/#about", label: copy.navigation.about },
+    { href: "/categories", label: copy.navigation.categories },
+    { href: "/about", label: copy.navigation.about },
   ];
   const mobileItems = [
     { href: "/", label: fa ? "خانه" : "Home", icon: "⌂" },
@@ -150,8 +155,8 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
               <span><strong>{copy.brand}</strong><small>{copy.tagline}</small></span>
             </Link>
             <nav className="bd-desktop-nav" aria-label="Primary navigation">
-              {links.map((link) => <Link href={link.href} key={link.href}>{link.label}</Link>)}
-              {canAccessAdmin && <Link href="/admin">{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
+              {links.map((link) => <Link href={link.href} key={link.href} aria-current={isNavigationActive(pathname, link.href) ? "page" : undefined}>{link.label}</Link>)}
+              {canAccessAdmin && <Link href="/admin" aria-current={isNavigationActive(pathname, "/admin") ? "page" : undefined}>{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
             </nav>
             <div className="bd-header-actions">
               <div className="bd-locale-switch" role="group" aria-label={fa ? "زبان" : "Language"}>
@@ -210,7 +215,7 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
                   </div>
                   <Link href="/account" onClick={() => setOpen(false)}>{fa ? "نمایهٔ من" : "My profile"}</Link>
                   <Link href="/library" onClick={() => setOpen(false)}>{fa ? "کتابخانهٔ من" : "My library"}</Link>
-                  {canAccessAdmin && <Link href="/admin" onClick={() => setOpen(false)}>{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
+                  {canAccessAdmin && <Link href="/admin" aria-current={isNavigationActive(pathname, "/admin") ? "page" : undefined} onClick={() => setOpen(false)}>{fa ? "داشبورد مدیریت" : "Admin dashboard"}</Link>}
                   {accountError && <p role="alert">{accountError}</p>}
                   <button type="button" onClick={signOut}>{fa ? "خروج از حساب" : "Sign out"}</button>
                 </div>
@@ -231,7 +236,7 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
         )}
         <div id="main-content">{children}</div>
         <nav className="bd-bottom-nav" aria-label={fa ? "پیمایش موبایل" : "Mobile bottom navigation"}>
-          {mobileItems.map((item) => <Link href={item.href} key={item.href} aria-current={pathname === item.href ? "page" : undefined}>
+          {mobileItems.map((item) => <Link href={item.href} key={item.href} aria-current={isNavigationActive(pathname, item.href) ? "page" : undefined}>
             <span aria-hidden="true">{item.icon}</span><small>{item.label}</small>
           </Link>)}
           <button type="button" onClick={() => setOpen(true)} aria-label={fa ? "باز کردن منو" : "Open menu"}><span aria-hidden="true">☰</span><small>{fa ? "منو" : "Menu"}</small></button>
