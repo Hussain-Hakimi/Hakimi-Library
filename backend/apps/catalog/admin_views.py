@@ -22,8 +22,6 @@ def admin_dashboard(request):
 def admin_books(request):
     if request.method == "GET":
         books = Book.objects.all().annotate(
-            reader_count=Count("reading_history", distinct=True),
-            save_count=Count("favorited_by", distinct=True),
             download_count=Count("download_events", distinct=True),
         ).prefetch_related("authors", "categories")
         # Preserve the existing lightweight default response for legacy screens;
