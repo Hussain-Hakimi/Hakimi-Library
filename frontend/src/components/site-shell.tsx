@@ -204,8 +204,7 @@ export function SiteShell({ children, initialLocale = "fa" }: Readonly<{ childre
                 <button type="button" className="bd-drawer-close" onClick={() => setOpen(false)} aria-label={fa ? "بستن منو" : "Close menu"}>×</button>
               </div>
               <nav className="bd-drawer-nav" aria-label="Mobile navigation">
-                <Link href="/" onClick={() => setOpen(false)}>{fa ? "خانه" : "Home"}</Link>
-                {links.map((link) => <Link href={link.href} key={link.href} onClick={() => setOpen(false)}>{link.label}</Link>)}
+                {links.map((link) => <Link href={link.href} key={link.href} aria-current={isNavigationActive(pathname, link.href) ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}</Link>)}
               </nav>
               {signedInUser ? (
                 <div className="bd-drawer-account">
