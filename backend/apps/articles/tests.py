@@ -581,7 +581,7 @@ class ArticleMultipleCategoryTests(ArticleApiTests):
         secondary = ArticleCategory.objects.create(name="Software Engineering", slug="software-engineering")
         article = Article.objects.create(
             title="Multiple topics", slug="multiple-topics", author=self.editor,
-            category=self.category, status=Article.Status.PUBLISHED,
+            category=self.category, status=Article.Status.DRAFT,
         )
         self.client.force_login(self.editor)
         response = self.client.patch(
